@@ -23,9 +23,27 @@ const SUPABASE_ANON_KEY = "sb_publishable_1OJYpFSbWz_YsfM1GkWo7Q_-48YPiHS";
 // <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+// One standard phone format: 0XXXXXXXXX (accepts 024..., 23324..., +23324...).
+// This matches normalize_phone() in the database.
+function normalizePhone(phoneNumber) {
+  const d = String(phoneNumber || '').replace(/\D/g, '');
+  if (/^233\d{9}$/.test(d)) return '0' + d.slice(3);
+  if (/^0\d{9}$/.test(d)) return d;
+  if (/^\d{9}$/.test(d)) return '0' + d;
+  return d;
+}
+
 function phoneToSyntheticEmail(phoneNumber) {
-  const digitsOnly = phoneNumber.replace(/\D/g, '');
-  return `${digitsOnly}@yellowride.local`;
+  return `${normalizePhone(phoneNumber)}@yellowride.local`;
+}
+
+// Asks the server (BEFORE creating a login) whether the phone number or email is already used.
+async function checkSignupAvailable(phoneNumber, email) {
+  const { data, error } = await supabaseClient.rpc('check_signup_available', {
+    p_phone: phoneNumber, p_email: email || null,
+  });
+  if (error) return { phone_taken: false, email_taken: false }; // the database still blocks duplicates
+  return data;
 }
 
 function friendlyAuthError(error) {
@@ -35,6 +53,9 @@ function friendlyAuthError(error) {
   }
   if (msg.includes('already registered')) {
     return "An account already exists with these details. Try logging in instead.";
+  }
+  if (msg.includes('database error saving new user')) {
+    return "We couldn't create your account. This phone number or email may already be registered, or a detail is missing. Please check and try again.";
   }
   if (msg.includes('invalid login credentials')) {
     return "Incorrect login details. Please check and try again.";
@@ -57,29 +78,20 @@ function friendlyAuthError(error) {
  * @param {string} params.vehiclePlateNumber
  */
 async function signUpDriver({ fullName, email, phoneNumber, password, vehiclePlateNumber }) {
-  const { data: authData, error: authError } = await supabaseClient.auth.signUp({ email, password });
+  const phone = normalizePhone(phoneNumber);
+  const avail = await checkSignupAvailable(phone, email);
+  if (avail.phone_taken) return { success: false, error: "This phone number is already registered. Try logging in instead." };
+  if (avail.email_taken) return { success: false, error: "This email is already registered. Try logging in instead." };
 
+  // The server creates the profile and driver record and decides the role. Nothing else to insert here.
+  const { data: authData, error: authError } = await supabaseClient.auth.signUp({
+    email, password,
+    options: { data: { role: "driver", full_name: fullName, phone_number: phone, vehicle_plate_number: vehiclePlateNumber } },
+  });
   if (authError) return { success: false, error: friendlyAuthError(authError) };
-
-  const userId = authData.user?.id;
-  if (!userId) {
-    return { success: false, error: "Something went wrong while creating your account. Please try again later.." };
+  if (!authData.user?.id) {
+    return { success: false, error: "Something went wrong while creating your account. Please try again later." };
   }
-
-  const { error: profileError } = await supabaseClient.from("profiles").insert({
-    id: userId, role: "driver", full_name: fullName, phone_number: phoneNumber, email,
-  });
-  if (profileError) return { success: false, error: profileError.message };
-
-  const driverCode = "YR-DRV-" + Math.floor(1000 + Math.random() * 9000);
-  const { error: driverError } = await supabaseClient.from("drivers").insert({
-    id: userId,
-    driver_code: driverCode,
-    vehicle_plate_number: vehiclePlateNumber,
-    verification_status: "pending",
-  });
-  if (driverError) return { success: false, error: driverError.message };
-
   return { success: true, user: authData.user };
 }
 
@@ -108,27 +120,20 @@ async function loginDriver({ email, password }) {
  * @param {string} params.password
  */
 async function signUpPassenger({ fullName, phoneNumber, email, password }) {
-  const syntheticEmail = phoneToSyntheticEmail(phoneNumber);
+  const phone = normalizePhone(phoneNumber);
+  const avail = await checkSignupAvailable(phone, email);
+  if (avail.phone_taken) return { success: false, error: "This phone number is already registered. Try logging in instead." };
+  if (avail.email_taken) return { success: false, error: "This email is already used by another account. Use a different email or leave it blank." };
 
+  // The server creates the profile and passenger record and decides the role.
   const { data: authData, error: authError } = await supabaseClient.auth.signUp({
-    email: syntheticEmail, password,
+    email: phoneToSyntheticEmail(phone), password,
+    options: { data: { role: "passenger", full_name: fullName, phone_number: phone, contact_email: email || "" } },
   });
   if (authError) return { success: false, error: friendlyAuthError(authError) };
-
-  const userId = authData.user?.id;
-  if (!userId) {
+  if (!authData.user?.id) {
     return { success: false, error: "Something went wrong while creating your account. Please try again later." };
   }
-
-  const { error: profileError } = await supabaseClient.from("profiles").insert({
-    id: userId, role: "passenger", full_name: fullName, phone_number: phoneNumber,
-    email: email || null,
-  });
-  if (profileError) return { success: false, error: profileError.message };
-
-  const { error: passengerError } = await supabaseClient.from("passengers").insert({ id: userId });
-  if (passengerError) return { success: false, error: passengerError.message };
-
   return { success: true, user: authData.user };
 }
 
@@ -317,6 +322,8 @@ async function uploadDriverDocument(driverId, file, documentType) {
 window.YellowRide = {
   supabaseClient,
   // driver auth
+  normalizePhone,
+  checkSignupAvailable,
   signUpDriver,
   loginDriver,
   // passenger auth
