@@ -1063,15 +1063,14 @@ return;
 }
 }
 
-const { data, error } = await window.YellowRide.supabaseClient.from('rides').insert({
-passenger_id: currentProfile.id,
-pickup_address: pickupAddressText, pickup_lat: pickupCoords.lat, pickup_lng: pickupCoords.lng,
-dropoff_address: dropoffTyped,
-dropoff_lat: dropoffCoords ? dropoffCoords.lat: null,
-dropoff_lng: dropoffCoords ? dropoffCoords.lng: null,
-distance_km: currentDistanceKm,
-status: 'requested'
-}).select().single();
+// The server checks the rules (one active ride at a time, passengers only) and creates the ride.
+const { data, error } = await window.YellowRide.supabaseClient.rpc('request_ride', {
+p_pickup_address: pickupAddressText, p_pickup_lat: pickupCoords.lat, p_pickup_lng: pickupCoords.lng,
+p_dropoff_address: dropoffTyped,
+p_dropoff_lat: dropoffCoords ? dropoffCoords.lat: null,
+p_dropoff_lng: dropoffCoords ? dropoffCoords.lng: null,
+p_distance_km: currentDistanceKm
+});
 
 btn.disabled = false; btn.textContent = 'Request Ride';
 
@@ -1182,9 +1181,7 @@ document.getElementById('cancel-modal-confirm').disabled = false;
 document.getElementById('cancel-modal-dismiss').addEventListener('click', () => document.getElementById('cancel-modal').classList.remove('show'));
 document.getElementById('cancel-modal-confirm').addEventListener('click', async () => {
 if (!activeRideId || !selectedCancelReason) return;
-await window.YellowRide.supabaseClient.from('rides').update({
-status: 'cancelled', cancel_reason: selectedCancelReason, cancelled_by: currentProfile.id, cancelled_at: new Date().toISOString()
-}).eq('id', activeRideId).eq('status', 'requested');
+await window.YellowRide.supabaseClient.rpc('cancel_ride', { p_ride_id: activeRideId, p_reason: selectedCancelReason });
 document.getElementById('cancel-modal').classList.remove('show');
 resetToRequestForm();
 });
