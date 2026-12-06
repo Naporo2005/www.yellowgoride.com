@@ -101,7 +101,10 @@
   .rating-stars{color:var(--yellow); font-size:15px;}
   .rating-value{font-family:'Sora',sans-serif; font-weight:700; font-size:16px; color:var(--text);}
 
-  #driver-map{height:280px; border-radius:14px; overflow:hidden; border:1.5px solid var(--line); margin-top:20px;}
+  #driver-map{height:52vh; min-height:320px; max-height:480px; border-radius:14px; overflow:hidden; border:1.5px solid var(--line); margin-top:20px;}
+  .yr-route-info{background:#161512; color:#FFFCF5; padding:7px 12px; border-radius:10px; font-size:13px; font-weight:600; box-shadow:0 2px 8px rgba(0,0,0,0.25);}
+  .yr-fit-btn{background:#FFC93C; color:#161512; border:2px solid #161512; border-radius:10px; padding:8px 12px; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,0.25);}
+  .yr-tip{font-weight:700; font-size:12px;}
 
   .fee-status-card{ border:1.5px solid var(--line); border-radius:16px; padding:22px; margin-bottom:24px; text-align:center; }
   .fee-status-card.cleared{border-color:var(--green); background:rgba(11,110,79,0.05);}
@@ -293,6 +296,47 @@
     let locationWatchId = null;
     let map = null, selfMarker = null, pickupMarker = null, dropoffMarker = null;
     let driverRouteLine = null;
+    let routeInfoEl = null, routeLabel = 'To passenger';
+
+    function showRouteInfo(r){
+      if(!routeInfoEl || !r) return;
+      routeInfoEl.style.display = 'block';
+      routeInfoEl.textContent = `${routeLabel}: ${r.km.toFixed(1)} km · ${r.minutes} min`;
+    }
+    function redrawRoute(from){
+      if(!activeRideTarget) return;
+      // { fit:false } -> do not re-zoom on every GPS update, so the driver can look around freely
+      driverRouteLine = drawRouteLine(map, driverRouteLine, from, [activeRideTarget.lat, activeRideTarget.lng], showRouteInfo, { fit:false });
+    }
+    // Zoom so the driver, the passenger and the destination are all visible at once
+    function fitTripView(){
+      const pts = [];
+      if(selfMarker) pts.push(selfMarker.getLatLng());
+      if(pickupMarker) pts.push(pickupMarker.getLatLng());
+      if(dropoffMarker) pts.push(dropoffMarker.getLatLng());
+      if(pts.length >= 2) map.fitBounds(L.latLngBounds(pts), { padding:[50,50], maxZoom:17 });
+      else if(pts.length === 1) map.setView(pts[0], 16);
+    }
+    function placeTripMarkers(ride, showPickup){
+      if(pickupMarker){ map.removeLayer(pickupMarker); pickupMarker = null; }
+      if(dropoffMarker){ map.removeLayer(dropoffMarker); dropoffMarker = null; }
+      if(showPickup && ride.pickup_lat){
+        pickupMarker = L.marker([ride.pickup_lat, ride.pickup_lng], { icon: YR_ICONS.pickup }).addTo(map)
+          .bindTooltip('Passenger', { permanent:true, direction:'top', offset:[0,-16], className:'yr-tip' });
+      }
+      if(ride.dropoff_lat){
+        dropoffMarker = L.marker([ride.dropoff_lat, ride.dropoff_lng], { icon: YR_ICONS.dropoff }).addTo(map)
+          .bindTooltip('Destination', { permanent:true, direction:'top', offset:[0,-16], className:'yr-tip' });
+      }
+    }
+    // Before accepting: show where the passenger is and where they want to go
+    function previewRequestOnMap(ride){
+      placeTripMarkers(ride, true);
+      routeLabel = 'To passenger';
+      activeRideTarget = ride.pickup_lat ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null;
+      if(selfMarker){ const pos = selfMarker.getLatLng(); redrawRoute([pos.lat, pos.lng]); }
+      fitTripView();
+    }
     let activeRideTarget = null; // { lat, lng } — where the colored line currently points: pickup, then dropoff once in progress
 
     (async function init(){
@@ -300,8 +344,19 @@
       if(!currentProfile) return;
 
       document.getElementById('avatar-btn').textContent = getInitials(currentProfile.full_name);
-      map = L.map('driver-map').setView([9.4008, -0.8393], 14);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OpenStreetMap' }).addTo(map);
+      map = createMap('driver-map');   // the same Geoapify map the passenger uses (from maps-utils.js)
+
+      // Small box on the map: distance and time to the passenger / destination
+      const RouteInfo = L.Control.extend({ options:{ position:'topright' }, onAdd(){
+        const d = L.DomUtil.create('div', 'yr-route-info'); d.style.display = 'none'; routeInfoEl = d; return d; } });
+      map.addControl(new RouteInfo());
+      // One tap to see the driver, the passenger and the destination together
+      const FitBtn = L.Control.extend({ options:{ position:'bottomright' }, onAdd(){
+        const b = L.DomUtil.create('button', 'yr-fit-btn'); b.type = 'button';
+        b.innerHTML = '<i class="fa-solid fa-crosshairs"></i> Show all';
+        L.DomEvent.on(b, 'click', (e) => { L.DomEvent.stopPropagation(e); fitTripView(); });
+        return b; } });
+      map.addControl(new FitBtn());
 
       await loadDriverRecord();
       await loadDailyFeeToggle();
@@ -534,15 +589,17 @@
 
         window.YellowRide.updateDriverLocation(currentProfile.id, latitude, longitude);
         if(selfMarker) selfMarker.setLatLng([latitude, longitude]);
-        else { selfMarker = L.marker([latitude, longitude]).addTo(map); map.setView([latitude, longitude], 15); }
+        else {
+          selfMarker = L.marker([latitude, longitude], { icon: YR_ICONS.driver }).addTo(map)
+            .bindTooltip('You', { permanent:true, direction:'top', offset:[0,-16], className:'yr-tip' });
+          if(pickupMarker || dropoffMarker) fitTripView(); else map.setView([latitude, longitude], 15);
+        }
 
         // Redraw the route line from the driver's current position to
         // wherever they're currently headed (pickup, then dropoff once the
         // trip is in progress) — so it stays accurate as the driver moves,
         // instead of a single static line drawn once.
-        if(activeRideTarget){
-          driverRouteLine = drawRouteLine(map, driverRouteLine, [latitude, longitude], [activeRideTarget.lat, activeRideTarget.lng]);
-        }
+        if(activeRideTarget) redrawRoute([latitude, longitude]);
       }, (err) => console.warn(err.message), { enableHighAccuracy:true, maximumAge:0, timeout:15000 });
     }
     function stopLocationSharing(){ if(locationWatchId !== null){ navigator.geolocation.clearWatch(locationWatchId); locationWatchId = null; } }
@@ -603,6 +660,7 @@
         </div>`;
       document.getElementById('accept-btn').addEventListener('click', () => acceptRide(ride.id));
       document.getElementById('decline-btn').addEventListener('click', () => { stopRequestSound(); incomingRideId = null; renderIdleOrRequest(); });
+      previewRequestOnMap(ride);
     }
 
     // Passenger notifications are now created by the server when the ride changes.
@@ -665,28 +723,23 @@
     }
 
     function showTripOnMap(ride){
-      if(pickupMarker) map.removeLayer(pickupMarker);
-      if(dropoffMarker) map.removeLayer(dropoffMarker);
-      if(ride.pickup_lat) pickupMarker = L.marker([ride.pickup_lat, ride.pickup_lng]).addTo(map);
-      if(ride.dropoff_lat) dropoffMarker = L.marker([ride.dropoff_lat, ride.dropoff_lng]).addTo(map);
+      const inProgress = ride.status === 'in_progress';
+      // Once the passenger is on board only the destination matters; before that, show both.
+      placeTripMarkers(ride, !inProgress);
 
-      // Colored line target: head to the passenger first (accepted / arriving),
-      // then switch to the dropoff once the trip is actually in progress —
-      // so the line always points to wherever the driver needs to go next.
-      if(ride.status === 'in_progress' && ride.dropoff_lat){
-        activeRideTarget = { lat: ride.dropoff_lat, lng: ride.dropoff_lng };
+      // The coloured line points to the passenger first (accepted / arriving),
+      // then to the destination once the trip is in progress.
+      if(inProgress && ride.dropoff_lat){
+        activeRideTarget = { lat: ride.dropoff_lat, lng: ride.dropoff_lng }; routeLabel = 'To destination';
       } else if(ride.pickup_lat){
-        activeRideTarget = { lat: ride.pickup_lat, lng: ride.pickup_lng };
+        activeRideTarget = { lat: ride.pickup_lat, lng: ride.pickup_lng }; routeLabel = 'To passenger';
       } else {
         activeRideTarget = null;
       }
 
-      // Draw immediately using the driver's last known position, rather than
-      // waiting for the next GPS tick (which could be up to ~10s away).
-      if(activeRideTarget && selfMarker){
-        const pos = selfMarker.getLatLng();
-        driverRouteLine = drawRouteLine(map, driverRouteLine, [pos.lat, pos.lng], [activeRideTarget.lat, activeRideTarget.lng]);
-      }
+      // Draw straight away from the last known position instead of waiting for the next GPS update.
+      if(activeRideTarget && selfMarker){ const pos = selfMarker.getLatLng(); redrawRoute([pos.lat, pos.lng]); }
+      fitTripView();
     }
 
     function renderTripActionButtons(ride, passengerPhone){
@@ -793,6 +846,7 @@
       if(dropoffMarker){ map.removeLayer(dropoffMarker); dropoffMarker = null; }
       if(driverRouteLine){ map.removeLayer(driverRouteLine); driverRouteLine = null; }
       activeRideTarget = null;
+      if(routeInfoEl) routeInfoEl.style.display = 'none';
       document.getElementById('dashboard-body').innerHTML = isOnline
         ? `<div class="idle-state"><i class="fa-solid fa-satellite-dish"></i><p>You're online. Waiting for a ride request…</p></div>`
         : `<div class="idle-state"><i class="fa-solid fa-power-off"></i><p>You're offline. Go online to start receiving ride requests.</p></div>`;
