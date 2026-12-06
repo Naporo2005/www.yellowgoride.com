@@ -442,7 +442,20 @@ margin-top: 4px;
 font-family: 'JetBrains Mono',monospace;
 }
 
-/* Cancel modal */
+/* Cancel options (inline in the side panel) */
+.cancel-inline{background: var(--white);
+border: 1.5px solid var(--line);
+border-radius: 14px;
+padding: 18px;
+margin-top: 4px;
+}
+.cancel-inline h3{font-family: 'Sora',sans-serif;
+font-size: 17px;
+margin-bottom: 14px;
+color: var(--text);
+}
+@media (prefers-color-scheme: dark){ .cancel-inline{background: #161512; border-color: #2A2820;} }
+/* Cancel modal (old overlay, no longer used) */
 .modal-backdrop{ display: none;
 position: fixed;
 inset: 0;
@@ -650,6 +663,20 @@ Your Driver
 </div>
 <button class="btn-secondary" id="cancel-ride-btn">Cancel Request</button>
 </div>
+
+<!-- Cancel options: shown in the side panel (in place of the ride card), so the map can never cover them -->
+<div class="cancel-inline" id="cancel-modal" style="display:none;">
+<h3>Why are you cancelling?</h3>
+<div id="cancel-reason-options">
+<label class="reason-option"><input type="radio" name="cancel-reason" value="could_not_agree_price" style="display:none;" /> Couldn't agree on a price</label>
+<label class="reason-option"><input type="radio" name="cancel-reason" value="driver_unavailable" style="display:none;" /> Driver not available</label>
+<label class="reason-option"><input type="radio" name="cancel-reason" value="other" style="display:none;" /> Other</label>
+</div>
+<div class="modal-actions">
+<button class="modal-cancel-dismiss" id="cancel-modal-dismiss">Never mind</button>
+<button class="modal-cancel-confirm" id="cancel-modal-confirm" disabled>Cancel Ride</button>
+</div>
+</div>
 </div>
 
 <!-- HISTORY TAB -->
@@ -690,22 +717,6 @@ Save places you go often for faster booking.
 
 <div class="map-area">
 <div id="map-canvas"></div>
-</div>
-</div>
-
-<!-- ============ CANCEL MODAL ============ -->
-<div class="modal-backdrop" id="cancel-modal">
-<div class="modal-card">
-<h3>Why are you cancelling?</h3>
-<div id="cancel-reason-options">
-<label class="reason-option"><input type="radio" name="cancel-reason" value="could_not_agree_price" style="display:none;" /> Couldn't agree on a price</label>
-<label class="reason-option"><input type="radio" name="cancel-reason" value="driver_unavailable" style="display:none;" /> Driver not available</label>
-<label class="reason-option"><input type="radio" name="cancel-reason" value="other" style="display:none;" /> Other</label>
-</div>
-<div class="modal-actions">
-<button class="modal-cancel-dismiss" id="cancel-modal-dismiss">Never mind</button>
-<button class="modal-cancel-confirm" id="cancel-modal-confirm" disabled>Cancel Ride</button>
-</div>
 </div>
 </div>
 
@@ -1168,7 +1179,8 @@ document.getElementById('cancel-ride-btn').addEventListener('click', () => {
 selectedCancelReason = null;
 document.querySelectorAll('#cancel-reason-options .reason-option').forEach(o => o.classList.remove('selected'));
 document.getElementById('cancel-modal-confirm').disabled = true;
-document.getElementById('cancel-modal').classList.add('show');
+document.getElementById('active-ride-block').style.display = 'none';
+document.getElementById('cancel-modal').style.display = 'block';
 });
 document.querySelectorAll('#cancel-reason-options .reason-option').forEach(opt => {
 opt.addEventListener('click', () => {
@@ -1178,15 +1190,25 @@ selectedCancelReason = opt.querySelector('input').value;
 document.getElementById('cancel-modal-confirm').disabled = false;
 });
 });
-document.getElementById('cancel-modal-dismiss').addEventListener('click', () => document.getElementById('cancel-modal').classList.remove('show'));
+document.getElementById('cancel-modal-dismiss').addEventListener('click', () => {
+document.getElementById('cancel-modal').style.display = 'none';
+document.getElementById('active-ride-block').style.display = 'block';
+});
 document.getElementById('cancel-modal-confirm').addEventListener('click', async () => {
 if (!activeRideId || !selectedCancelReason) return;
-await window.YellowRide.supabaseClient.rpc('cancel_ride', { p_ride_id: activeRideId, p_reason: selectedCancelReason });
-document.getElementById('cancel-modal').classList.remove('show');
+const { error: cancelError } = await window.YellowRide.supabaseClient.rpc('cancel_ride', { p_ride_id: activeRideId, p_reason: selectedCancelReason });
+document.getElementById('cancel-modal').style.display = 'none';
+if (cancelError){
+// e.g. a driver accepted just now, so it can no longer be cancelled here
+alert(cancelError.message);
+document.getElementById('active-ride-block').style.display = 'block';
+return;
+}
 resetToRequestForm();
 });
 
 function resetToRequestForm(){
+document.getElementById('cancel-modal').style.display = 'none';
 document.getElementById('request-form-block').style.display = 'block';
 document.getElementById('active-ride-block').style.display = 'none';
 document.getElementById('driver-code-block').style.display = 'none';
