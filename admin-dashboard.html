@@ -569,7 +569,7 @@ Rides Today
 </div>
 <div class="stat-card">
 <div class="stat-label">
-Pending Fee Reviews
+Payments Needing Attention
 </div>
 <div class="stat-value" id="stat-pending-fees">
 —
@@ -620,19 +620,20 @@ Pending Review
 <div class="view" id="view-fees">
 <h1 class="view-title">Daily Fee Payments</h1>
 <p class="view-sub">
-Approve driver fee submissions to unlock their ability to go online for the day.
+Drivers pay by Mobile Money (Paystack) and are approved automatically. This list shows the latest payments.
+A payment still &quot;Waiting&quot; after 5 minutes was never completed.
 </p>
 <div class="panel">
 <div class="panel-head">
-Pending Review
+Recent Payments
 </div>
 <div class="table-scroll">
 <table>
 <thead>
-<tr><th>Server</th><th>Date</th><th>Amount</th><th>Reference</th><th></th></tr>
+<tr><th>Driver</th><th>Date</th><th>Amount</th><th>Status</th><th>Reference</th><th></th></tr>
 </thead>
 <tbody id="fees-body">
-<tr class="empty-row"><td colspan="5">Loading…</td></tr>
+<tr class="empty-row"><td colspan="6">Loading…</td></tr>
 </tbody>
 </table>
 </div>
@@ -815,7 +816,7 @@ const db = window.YellowRide.supabaseClient;
 const [{ count: passengerCount }, { count: driverCount }, { count: pendingFees }] = await Promise.all([
 db.from('passengers').select('*', { count: 'exact', head: true }),
 db.from('drivers').select('*', { count: 'exact', head: true }),
-db.from('driver_fee_payments').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+db.from('driver_fee_payments').select('*', { count: 'exact', head: true }).eq('status', 'pending').lt('submitted_at', new Date(Date.now() - 5*60*1000).toISOString()),
 ]);
 document.getElementById('stat-passengers').textContent = passengerCount ?? '0';
 document.getElementById('stat-drivers').textContent = driverCount ?? '0';
@@ -888,38 +889,61 @@ await loadDrivers();
 await loadOverview();
 }
 
-// ============ FEE PAYMENT QUEUE ============
+// ============ FEE PAYMENTS (automatic via Paystack) ============
+function feeStatusPill(p, stale){
+  if (p.status === 'approved') return `<span style="color:var(--green); font-weight:600;">Paid</span>`;
+  if (p.status === 'rejected') return `<span style="color:var(--rust); font-weight:600;">Failed</span>`;
+  return stale
+    ? `<span style="color:var(--rust); font-weight:600;">Not completed</span>`
+    : `<span style="color:#8a6a00; font-weight:600;">Waiting…</span>`;
+}
+
 async function loadFeeQueue(){
-const db = window.YellowRide.supabaseClient;
-const { data, error } = await db.from('driver_fee_payments').select('*, drivers(driver_code, profiles(full_name))').eq('status', 'pending').order('submitted_at', { ascending: true });
+  const db = window.YellowRide.supabaseClient;
+  const { data, error } = await db.from('driver_fee_payments')
+    .select('*, drivers(driver_code, profiles(full_name))')
+    .order('submitted_at', { ascending: false }).limit(50);
 
-const body = document.getElementById('fees-body');
-const countPill = document.getElementById('fee-count');
+  const body = document.getElementById('fees-body');
+  const countPill = document.getElementById('fee-count');
 
-if (error || !data || data.length === 0){ body.innerHTML = `<tr class="empty-row"><td colspan="5">No fee payments pending review.</td></tr>`; countPill.style.display = 'none'; return; }
+  if (error || !data || data.length === 0){
+    body.innerHTML = `<tr class="empty-row"><td colspan="6">No fee payments yet.</td></tr>`;
+    countPill.style.display = 'none';
+    return;
+  }
 
-countPill.style.display = 'inline-block';
-countPill.textContent = data.length;
+  const staleCutoff = Date.now() - 5 * 60 * 1000;
+  const isStale = (p) => p.status === 'pending' && new Date(p.submitted_at).getTime() < staleCutoff;
+  const needAttention = data.filter(isStale).length;
+  countPill.style.display = needAttention ? 'inline-block' : 'none';
+  countPill.textContent = needAttention;
 
-body.innerHTML = data.map(p => `
+  body.innerHTML = data.map(p => {
+    const stale = isStale(p);
+    return `
 <tr>
 <td>${escapeHtml(p.drivers?.profiles?.full_name || 'Unknown')} <span style="color:var(--muted); font-size:11.5px;">(${p.drivers?.driver_code || ''})</span></td>
 <td>${p.payment_date}</td>
 <td>GH₵ ${parseFloat(p.amount).toFixed(2)}</td>
+<td>${feeStatusPill(p, stale)}</td>
 <td style="font-family:'JetBrains Mono',monospace; font-size:12px;">${escapeHtml(p.momo_transaction_reference || '—')}</td>
-<td>
-<button class="table-btn success" data-approve-fee="${p.id}">Approve</button>
-<button class="table-btn danger" data-reject-fee="${p.id}">Reject</button>
-</td>
-</tr>`).join('');
+<td>${stale ? `<button class="table-btn success" data-approve-fee="${p.id}">Approve manually</button>
+<button class="table-btn danger" data-reject-fee="${p.id}">Reject</button>` : ''}</td>
+</tr>`;
+  }).join('');
 
-body.querySelectorAll('[data-approve-fee]').forEach(btn => btn.addEventListener('click', () => reviewFeePayment(btn.dataset.approveFee, 'approved')));
-body.querySelectorAll('[data-reject-fee]').forEach(btn => btn.addEventListener('click', () => reviewFeePayment(btn.dataset.rejectFee, 'rejected')));
+  body.querySelectorAll('[data-approve-fee]').forEach(btn => btn.addEventListener('click', () => reviewFeePayment(btn.dataset.approveFee, 'approved')));
+  body.querySelectorAll('[data-reject-fee]').forEach(btn => btn.addEventListener('click', () => reviewFeePayment(btn.dataset.rejectFee, 'rejected')));
 }
 
 async function reviewFeePayment(paymentId, decision){
 const db = window.YellowRide.supabaseClient;
-await db.from('driver_fee_payments').update({ status: decision, reviewed_by: currentProfile.id, reviewed_at: new Date().toISOString() }).eq('id', paymentId);
+if (decision === 'approved' && !confirm('Approve this payment manually?\n\nOnly do this if you are sure the money was received another way. Paystack payments are approved automatically.')) return;
+await db.from('driver_fee_payments').update({
+  status: decision, reviewed_by: currentProfile.id, reviewed_at: new Date().toISOString(),
+  reviewer_note: decision === 'approved' ? 'Approved manually by admin' : 'Rejected by admin'
+}).eq('id', paymentId);
 await loadFeeQueue();
 await loadOverview();
 }
@@ -1060,13 +1084,14 @@ if (!data || data.length === 0){ panel.innerHTML = `<div style="padding:20px; co
 
 panel.innerHTML = '';
 data.forEach(setting => {
+if (setting.key === 'platform_momo_number') return; // no longer used: drivers pay through Paystack
 const row = document.createElement('div');
 row.className = 'settings-field';
 
 if (setting.key === 'daily_fee_enabled'){
 const isEnabled = setting.value?.enabled !== false;
 row.innerHTML = `
-<div><label>Daily fee required</label><div class="settings-desc">Turn off to let servers go online for free — useful while you're still building up drivers. Turn back on any time.</div></div>
+<div><label>Daily fee required</label><div class="settings-desc">Turn off to let drivers go online for free — useful while you're still building up drivers. Turn back on any time.</div></div>
 <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex-shrink:0;">
 <span id="fee-toggle-label" style="font-family:'JetBrains Mono',monospace; font-size:11.5px; color:${isEnabled ? 'var(--green)': 'var(--rust)'};">${isEnabled ? 'ON': 'OFF'}</span>
 <input type="checkbox" data-key="daily_fee_enabled" data-field="enabled" data-toggle="true" ${isEnabled ? 'checked': ''} style="width:38px; height:22px; accent-color:var(--green); cursor:pointer;" />
