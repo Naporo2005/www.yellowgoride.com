@@ -346,14 +346,15 @@ function _applyRoadRoute(map, line, route, from, to, onRoute, refit) {
  * To protect the free daily limit, a moving driver re-uses the last road route
  * for up to 20 seconds unless they have moved more than 100 m.
  */
-function drawRouteLine(map, existingLine, pickupLatLng, dropoffLatLng, onRoute) {
+function drawRouteLine(map, existingLine, pickupLatLng, dropoffLatLng, onRoute, opts = {}) {
+  const fit = opts.fit !== false; // pass { fit:false } to keep the current zoom (used by the driver's live map)
   if (existingLine) map.removeLayer(existingLine);
   const line = L.polyline([pickupLatLng, dropoffLatLng], {
     color: '#0B6E4F',
     weight: 3,
     dashArray: '6 8',
   }).addTo(map);
-  map.fitBounds(line.getBounds(), { padding: [40, 40] });
+  if (fit) map.fitBounds(line.getBounds(), { padding: [40, 40] });
 
   const last = map._yrLastRoute;
   const sameDestination =
@@ -373,7 +374,7 @@ function drawRouteLine(map, existingLine, pickupLatLng, dropoffLatLng, onRoute) 
     if (!route) return;
     map._yrLastRoute = { from: pickupLatLng, to: dropoffLatLng, time: Date.now(), route };
     if (map.hasLayer(line)) {
-      _applyRoadRoute(map, line, route, pickupLatLng, dropoffLatLng, onRoute, true);
+      _applyRoadRoute(map, line, route, pickupLatLng, dropoffLatLng, onRoute, fit);
     }
   });
 
