@@ -130,6 +130,8 @@
   .pill.pending{background:rgba(255,201,60,0.2); color:#8a6a00;}
   .pill.rejected{background:rgba(196,67,43,0.12); color:var(--rust);}
 
+  .cancel-inline{background:var(--white); border:1.5px solid var(--line); border-radius:14px; padding:18px; margin:12px 0;}
+  .cancel-inline h3{font-family:'Sora',sans-serif; font-size:17px; margin-bottom:14px; color:var(--text);}
   .modal-backdrop{ display:none; position:fixed; inset:0; background:rgba(22,21,18,0.5); z-index:100; align-items:center; justify-content:center; padding:20px; }
   .modal-backdrop.show{display:flex;}
   .modal-card{background:var(--white); border-radius:16px; padding:24px; max-width:380px; width:100%;}
@@ -204,6 +206,20 @@
           </div>
         </div>
 
+        <!-- Cancel options: shown here, in place of the trip card, so the map can never cover them -->
+        <div class="cancel-inline" id="cancel-modal" style="display:none;">
+          <h3>Why are you cancelling?</h3>
+          <div id="cancel-reason-options">
+            <label class="reason-option"><input type="radio" name="cancel-reason" value="could_not_agree_price" style="display:none;" /> Couldn't agree on a price</label>
+            <label class="reason-option"><input type="radio" name="cancel-reason" value="passenger_unavailable" style="display:none;" /> Passenger not available</label>
+            <label class="reason-option"><input type="radio" name="cancel-reason" value="other" style="display:none;" /> Other</label>
+          </div>
+          <div class="modal-actions">
+            <button class="modal-cancel-dismiss" id="cancel-modal-dismiss">Never mind</button>
+            <button class="modal-cancel-confirm" id="cancel-modal-confirm" disabled>Cancel Trip</button>
+          </div>
+        </div>
+
         <div id="driver-map"></div>
       </div>
 
@@ -222,7 +238,7 @@
   <!-- ============ DAILY FEE VIEW ============ -->
   <div class="view" id="view-fee">
     <h1 class="section-title" style="font-size:22px;">Daily Fee</h1>
-    <p class="section-sub">Pay your daily fee to go online. Payments are reviewed and approved by an admin.</p>
+    <p class="section-sub">Pay your daily fee with Mobile Money to go online. Approval is automatic once the payment goes through.</p>
 
     <div class="fee-status-card none" id="fee-status-card">
       <div class="fee-status-icon"><i class="fa-solid fa-circle-question"></i></div>
@@ -231,21 +247,27 @@
     </div>
 
     <div class="fee-instructions">
-      Send your daily fee via Mobile Money to:
-      <div class="momo-number" id="momo-number">—</div>
-      Then enter the transaction reference below.<br> Kindly use your Driver code as
-      reference.
+      Choose your network and Mobile Money number, tap <strong>Pay</strong>, then approve the
+      prompt that appears on your phone. You have about 3 minutes to approve it.
     </div>
 
     <div class="field">
-      <label for="fee-amount">Amount paid (GH₵)</label>
-      <input type="number" id="fee-amount" step="0.01" />
+      <label for="fee-network">Mobile Money network</label>
+      <select id="fee-network">
+        <option value="mtn">MTN MoMo</option>
+        <option value="vod">Telecel Cash</option>
+        <option value="atl">AirtelTigo Money</option>
+      </select>
     </div>
     <div class="field">
-      <label for="fee-reference">MoMo transaction reference</label>
-      <input type="text" id="fee-reference" placeholder="e.g. YR-DRV-XXXX" />
+      <label for="fee-phone">Mobile Money number</label>
+      <input type="tel" id="fee-phone" inputmode="numeric" placeholder="e.g. 0244123456" />
     </div>
-    <button class="btn-primary" id="submit-fee-btn">Submit Payment</button>
+    <div class="field">
+      <label for="fee-amount">Amount (GH₵)</label>
+      <input type="number" id="fee-amount" step="0.01" readonly />
+    </div>
+    <button class="btn-primary" id="submit-fee-btn">Pay with Mobile Money</button>
     <div id="fee-submit-status" style="font-size:13px; margin-top:10px;"></div>
 
     <h2 class="section-title" style="margin-top:32px;">Payment History</h2>
@@ -253,21 +275,6 @@
   </div>
 
   <!-- ============ CANCEL TRIP MODAL ============ -->
-  <div class="modal-backdrop" id="cancel-modal">
-    <div class="modal-card">
-      <h3>Why are you cancelling?</h3>
-      <div id="cancel-reason-options">
-        <label class="reason-option"><input type="radio" name="cancel-reason" value="could_not_agree_price" style="display:none;" /> Couldn't agree on a price</label>
-        <label class="reason-option"><input type="radio" name="cancel-reason" value="passenger_unavailable" style="display:none;" /> Passenger not available</label>
-        <label class="reason-option"><input type="radio" name="cancel-reason" value="other" style="display:none;" /> Other</label>
-      </div>
-      <div class="modal-actions">
-        <button class="modal-cancel-dismiss" id="cancel-modal-dismiss">Never mind</button>
-        <button class="modal-cancel-confirm" id="cancel-modal-confirm" disabled>Cancel Trip</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Ride request alert sound — separate file from the passenger app's sound.
        Loops until the driver accepts or declines the request. -->
   <audio id="ride-request-sound" src="assets/sounds/driver-ride-alert.mp3" loop preload="auto"></audio>
@@ -479,7 +486,7 @@
         setTimeout(() => reject(new Error('Request timed out — check your connection and try again.')), 8000)
       );
       const updatePromise = window.YellowRide.supabaseClient
-        .from('drivers').update({ availability: targetState ? 'online' : 'offline' }).eq('id', currentProfile.id);
+        .rpc('set_availability', { p_online: targetState });
 
       try {
         const { error } = await Promise.race([updatePromise, timeoutPromise]);
@@ -546,14 +553,33 @@
           if(isOnline && !activeRideId && !incomingRideId) showIncomingRequest(payload.new);
         }).subscribe();
 
-      setInterval(pollForMissedRequests, 6000);
+      setInterval(pollForMissedRequests, 4000);
+    }
+
+    // Take the request card away (taken by another driver, cancelled by the passenger, or expired).
+    function clearIncomingRequest(){
+      stopRequestSound();
+      incomingRideId = null;
+      renderIdleOrRequest();
     }
 
     async function pollForMissedRequests(){
-      if(!isOnline || activeRideId || incomingRideId) return;
+      if(!isOnline || activeRideId || accepting) return;
+
+      // A request is on screen: is it still open? Once another driver accepts it (or the passenger
+      // cancels, or it expires) you can no longer see it, so it comes back empty and the card goes away.
+      if(incomingRideId){
+        const { data: still } = await window.YellowRide.supabaseClient
+          .from('rides').select('id, status, driver_id').eq('id', incomingRideId).maybeSingle();
+        if(!still || still.status !== 'requested' || still.driver_id) clearIncomingRequest();
+        return;
+      }
+
+      // Only requests from the last 10 minutes are shown.
+      const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
       const { data } = await window.YellowRide.supabaseClient
-        .from('rides').select('*').eq('status', 'requested').is('driver_id', null)
-        .order('requested_at', { ascending: true }).limit(1);
+        .from('rides').select('*').eq('status', 'requested').is('driver_id', null).gte('requested_at', since)
+        .order('requested_at', { ascending: false }).limit(1);
       if(data && data.length > 0){
         showIncomingRequest(data[0]);
       }
@@ -579,31 +605,35 @@
       document.getElementById('decline-btn').addEventListener('click', () => { stopRequestSound(); incomingRideId = null; renderIdleOrRequest(); });
     }
 
-    // Inserts a row into `notifications` for the passenger on this ride.
-    // NOTE: supabase-js does NOT throw on a blocked insert (e.g. RLS denial) —
-    // it returns { data: null, error: {...} } quietly. A try/catch alone
-    // would never catch that, so we check `error` directly.
-    async function notifyPassenger(passengerId, title, body){
-      const { error } = await window.YellowRide.supabaseClient.from('notifications').insert({
-        user_id: passengerId, title, body, message: body, type: 'ride_update'
-      });
-      if(error){
-        console.warn('Could not send passenger notification:', error);
-      }
+    // Passenger notifications are now created by the server when the ride changes.
+
+    let accepting = false;
+    async function acceptRide(rideId){
+      if(accepting) return;          // ignore extra taps while the first one is still running
+      accepting = true;
+      const acceptBtn = document.getElementById('accept-btn');
+      if(acceptBtn){ acceptBtn.disabled = true; acceptBtn.textContent = 'Accepting…'; }
+      try { await acceptRideInner(rideId); } finally { accepting = false; }
     }
 
-    async function acceptRide(rideId){
+    async function acceptRideInner(rideId){
       stopRequestSound();
-      const { data, error } = await window.YellowRide.supabaseClient.from('rides')
-        .update({ driver_id: currentProfile.id, status: 'accepted', accepted_at: new Date().toISOString() })
-        .eq('id', rideId).eq('status', 'requested').select().single();
+      // The server checks you are verified and online, claims the ride for you only if it is still free,
+      // sets you "on trip" and notifies the passenger.
+      const { data, error } = await window.YellowRide.supabaseClient.rpc('accept_ride', { p_ride_id: rideId });
 
       incomingRideId = null;
-      if(error || !data){ alert('This ride was already accepted by another driver.'); renderIdleOrRequest(); return; }
+      if(error || !data){
+        // If the ride is in fact already ours (slow connection), carry on instead of showing an error.
+        const { data: mine } = await window.YellowRide.supabaseClient.from('rides').select('*')
+          .eq('driver_id', currentProfile.id).in('status', ['accepted','driver_arriving','in_progress']).limit(1);
+        if(mine && mine.length > 0){ activeRideId = mine[0].id; showActiveTrip(mine[0]); subscribeToActiveRideChanges(mine[0].id); return; }
+        alert(error?.message || 'This ride was already taken by another driver.');
+        renderIdleOrRequest();
+        return;
+      }
 
       activeRideId = data.id;
-      await window.YellowRide.supabaseClient.from('drivers').update({ availability: 'on_trip' }).eq('id', currentProfile.id);
-      notifyPassenger(data.passenger_id, 'Driver is on the way', `${currentProfile.full_name || 'Your driver'} accepted your ride and is heading to pickup.`);
       showActiveTrip(data);
       subscribeToActiveRideChanges(data.id);
     }
@@ -663,7 +693,7 @@
       const container = document.getElementById('trip-actions');
       container.innerHTML = '';
       if(ride.status === 'accepted') addAction(container, 'Mark Arriving', 'primary', () => updateRideStatus(ride.id, 'driver_arriving'));
-      else if(ride.status === 'driver_arriving') addAction(container, 'Start Trip', 'primary', () => updateRideStatus(ride.id, 'in_progress', { started_at: new Date().toISOString() }));
+      else if(ride.status === 'driver_arriving') addAction(container, 'Start Trip', 'primary', () => updateRideStatus(ride.id, 'in_progress'));
       else if(ride.status === 'in_progress') addAction(container, 'Complete Trip', 'primary', () => completeTrip(ride.id));
 
       if(passengerPhone){
@@ -683,26 +713,18 @@
       container.appendChild(btn);
     }
 
-    const STATUS_NOTIFICATION_TEXT = {
-      driver_arriving: ['Your driver is arriving', 'Your driver is nearly at the pickup point.'],
-      in_progress: ['Trip started', 'Your trip is now in progress. Enjoy the ride!'],
-    };
-
-    async function updateRideStatus(rideId, status, extra = {}){
-      const { data, error } = await window.YellowRide.supabaseClient.from('rides').update({ status, ...extra }).eq('id', rideId).select().single();
-      if(!error && data){
-        showActiveTrip(data);
-        const notif = STATUS_NOTIFICATION_TEXT[status];
-        if(notif) notifyPassenger(data.passenger_id, notif[0], notif[1]);
-      }
+    async function updateRideStatus(rideId, status){
+      // The server only allows valid steps (accepted -> arriving -> in progress -> completed)
+      // and notifies the passenger.
+      const { data, error } = await window.YellowRide.supabaseClient.rpc('update_ride_status', { p_ride_id: rideId, p_status: status });
+      if(error){ alert(error.message); return; }
+      if(data) showActiveTrip(data);
     }
 
     async function completeTrip(rideId){
-      const { data } = await window.YellowRide.supabaseClient.from('rides')
-        .update({ status:'completed', completed_at: new Date().toISOString() }).eq('id', rideId).select().single();
-      await window.YellowRide.supabaseClient.from('drivers').update({ availability:'online', total_trips: (driverRecord.total_trips || 0) + 1 }).eq('id', currentProfile.id);
-
-      if(data) notifyPassenger(data.passenger_id, 'Trip complete', 'Your trip is complete. Thanks for riding with YellowGo Ride — tap to rate your driver.');
+      // The server completes the trip, puts you back online, adds to your trip count and notifies the passenger.
+      const { error: completeError } = await window.YellowRide.supabaseClient.rpc('update_ride_status', { p_ride_id: rideId, p_status: 'completed' });
+      if(completeError){ alert(completeError.message); return; }
 
       activeRideId = null;
       if(rideChannelUnsubscribe) rideChannelUnsubscribe();
@@ -719,7 +741,8 @@
       selectedCancelReason = null;
       document.querySelectorAll('#cancel-reason-options .reason-option').forEach(o => o.classList.remove('selected'));
       document.getElementById('cancel-modal-confirm').disabled = true;
-      document.getElementById('cancel-modal').classList.add('show');
+      document.getElementById('dashboard-body').style.display = 'none';
+      document.getElementById('cancel-modal').style.display = 'block';
     }
     document.querySelectorAll('#cancel-reason-options .reason-option').forEach(opt => {
       opt.addEventListener('click', () => {
@@ -729,17 +752,18 @@
         document.getElementById('cancel-modal-confirm').disabled = false;
       });
     });
-    document.getElementById('cancel-modal-dismiss').addEventListener('click', () => document.getElementById('cancel-modal').classList.remove('show'));
+    document.getElementById('cancel-modal-dismiss').addEventListener('click', () => {
+      document.getElementById('cancel-modal').style.display = 'none';
+      document.getElementById('dashboard-body').style.display = 'block';
+    });
     document.getElementById('cancel-modal-confirm').addEventListener('click', async () => {
       if(!cancelTargetRideId || !selectedCancelReason) return;
-      const { data } = await window.YellowRide.supabaseClient.from('rides').update({
-        status:'cancelled', cancel_reason: selectedCancelReason, cancelled_by: currentProfile.id, cancelled_at: new Date().toISOString()
-      }).eq('id', cancelTargetRideId).select().single();
+      // The server cancels the ride, puts you back online and notifies the passenger.
+      const { error: cancelError } = await window.YellowRide.supabaseClient.rpc('cancel_ride', { p_ride_id: cancelTargetRideId, p_reason: selectedCancelReason });
+      if(cancelError){ alert(cancelError.message); }
 
-      if(data) notifyPassenger(data.passenger_id, 'Ride cancelled', 'Your driver had to cancel this trip. Please request a new ride.');
-
-      document.getElementById('cancel-modal').classList.remove('show');
-      await window.YellowRide.supabaseClient.from('drivers').update({ availability:'online' }).eq('id', currentProfile.id);
+      document.getElementById('cancel-modal').style.display = 'none';
+      document.getElementById('dashboard-body').style.display = 'block';
       activeRideId = null;
       if(rideChannelUnsubscribe) rideChannelUnsubscribe();
       renderIdleOrRequest();
@@ -786,47 +810,83 @@
         </div>`).join('');
     }
 
+    // The fee amount is set by admins in platform_settings (key: driver_daily_fee).
     async function loadPlatformFeeSettings(){
-      const { data } = await window.YellowRide.supabaseClient.from('platform_settings').select('*').in('key', ['driver_daily_fee','platform_momo_number']);
-      const fee = data?.find(s => s.key === 'driver_daily_fee');
-      const momo = data?.find(s => s.key === 'platform_momo_number');
-      if(fee?.value?.amount) document.getElementById('fee-amount').value = fee.value.amount;
-      if(momo?.value?.number) document.getElementById('momo-number').textContent = `${momo.value.number} (${momo.value.name || 'YellowRide'})`;
+      const { data } = await window.YellowRide.supabaseClient.from('platform_settings').select('*').eq('key', 'driver_daily_fee').maybeSingle();
+      if(data?.value?.amount) document.getElementById('fee-amount').value = data.value.amount;
+      const phoneEl = document.getElementById('fee-phone');
+      if(phoneEl && !phoneEl.value && currentProfile?.phone_number) phoneEl.value = currentProfile.phone_number;
     }
     loadPlatformFeeSettings();
+
+    let feePollTimer = null;
+    function stopFeePolling(){ if(feePollTimer){ clearInterval(feePollTimer); feePollTimer = null; } }
+
+    // After the driver taps Pay, check every 4 seconds (up to 3 minutes) whether Paystack has confirmed.
+    function startFeePolling(statusEl){
+      stopFeePolling();
+      const startedAt = Date.now();
+      feePollTimer = setInterval(async () => {
+        await refreshFeeStatus();
+        if(isClearedToday){
+          stopFeePolling();
+          statusEl.style.color = 'var(--green)';
+          statusEl.textContent = 'Payment received. You can go online now!';
+          renderBanners();
+          await loadFeeHistory();
+        } else if(Date.now() - startedAt > 190000){
+          stopFeePolling();
+          statusEl.style.color = 'var(--rust)';
+          statusEl.textContent = 'We have not received the payment. If you approved it, wait a moment; otherwise tap Pay to try again.';
+          await loadFeeHistory();
+        }
+      }, 4000);
+    }
 
     document.getElementById('submit-fee-btn').addEventListener('click', async () => {
       const btn = document.getElementById('submit-fee-btn');
       const statusEl = document.getElementById('fee-submit-status');
-      const amount = parseFloat(document.getElementById('fee-amount').value);
-      const reference = document.getElementById('fee-reference').value.trim();
+      const phone = document.getElementById('fee-phone').value.trim();
+      const network = document.getElementById('fee-network').value;
 
-      if(!amount || !reference){
+      if(!phone){
         statusEl.style.color = 'var(--rust)';
-        statusEl.textContent = 'Enter the amount and transaction reference.';
+        statusEl.textContent = 'Enter your Mobile Money number.';
         return;
       }
       btn.disabled = true;
-      btn.textContent = 'Submitting…';
+      btn.textContent = 'Sending prompt…';
+      statusEl.style.color = 'var(--muted)';
+      statusEl.textContent = '';
 
-      const result = await window.YellowRide.submitFeePayment(currentProfile.id, amount, reference);
+      let result = null, errMsg = null;
+      try {
+        const { data, error } = await window.YellowRide.supabaseClient.functions.invoke('pay-daily-fee', { body: { phone, network } });
+        if(error){
+          // Try to read the friendly message the server sent back
+          if(error.context?.status === 404){ errMsg = 'Online payment is not available yet. Daily fees are currently switched off, so you can go online without paying.'; }
+          else { try { const body = await error.context.json(); errMsg = body?.error || error.message; } catch(_) { errMsg = error.message; } }
+        } else { result = data; }
+      } catch(e){ errMsg = e.message; }
 
       btn.disabled = false;
-      btn.textContent = 'Submit Payment';
+      btn.textContent = 'Pay with Mobile Money';
 
-      if(!result.success){
+      if(errMsg || !result){
         statusEl.style.color = 'var(--rust)';
-        statusEl.textContent = result.error;
+        statusEl.textContent = errMsg || 'Something went wrong. Please try again.';
+        return;
+      }
+      if(result.already_paid){
+        statusEl.style.color = 'var(--green)';
+        statusEl.textContent = result.message;
+        await refreshFeeStatus(); renderBanners(); await loadFeeHistory();
         return;
       }
       statusEl.style.color = 'var(--green)';
-      statusEl.textContent = 'Submitted! Waiting for admin approval.';
-
-      // Admin alerts are sent from the server (see Supabase), not from this page.
-
-      await refreshFeeStatus();
-      renderBanners();
+      statusEl.textContent = result.message || 'Approve the payment prompt on your phone.';
       await loadFeeHistory();
+      startFeePolling(statusEl);
     });
 
     async function loadFeeHistory(){
@@ -835,7 +895,7 @@
       if(!history || history.length === 0){ listEl.innerHTML = `<div class="empty-state"><i class="fa-solid fa-receipt"></i>No payments submitted yet.</div>`; return; }
       listEl.innerHTML = history.map(p => `
         <div class="fee-history-item">
-          <span>${p.payment_date} · GH₵ ${parseFloat(p.amount).toFixed(2)} · <span style="color:var(--muted); font-family:'JetBrains Mono',monospace;">${escapeHtml(p.momo_transaction_reference || '')}</span></span>
+          <span>${p.payment_date} · GH₵ ${parseFloat(p.amount).toFixed(2)} · <span style="color:var(--muted); font-family:'JetBrains Mono',monospace;">${escapeHtml((p.momo_transaction_reference || '').slice(0,12))}</span></span>
           <span class="pill ${p.status}">${p.status}</span>
         </div>`).join('');
     }
