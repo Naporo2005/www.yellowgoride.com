@@ -435,18 +435,18 @@
       } else if(status === 'pending'){
         card.className = 'fee-status-card pending';
         icon.className = 'fa-solid fa-hourglass-half';
-        title.textContent = 'Payment pending review';
-        sub.textContent = "An admin is reviewing your submission — you'll be cleared once approved.";
+        title.textContent = 'Waiting for your payment';
+        sub.textContent = "Approve the Mobile Money prompt on your phone. You'll be cleared automatically as soon as the payment goes through — no admin approval needed. Not received after 3 minutes? Tap Pay again.";
       } else if(status === 'rejected'){
         card.className = 'fee-status-card none';
         icon.className = 'fa-solid fa-circle-xmark';
-        title.textContent = 'Payment rejected';
-        sub.textContent = 'Check your transaction reference and try again.';
+        title.textContent = 'Payment did not go through';
+        sub.textContent = 'Check your Mobile Money number and network, then tap Pay to try again.';
       } else {
         card.className = 'fee-status-card none';
         icon.className = 'fa-solid fa-circle-question';
         title.textContent = "You haven't paid today's fee";
-        sub.textContent = 'Submit your payment below to go online.';
+        sub.textContent = 'Pay below with Mobile Money to go online.';
       }
 
       document.getElementById('stat-fee-status').textContent =
@@ -864,7 +864,7 @@
         const { data, error } = await window.YellowRide.supabaseClient.functions.invoke('pay-daily-fee', { body: { phone, network } });
         if(error){
           // Try to read the friendly message the server sent back
-          if(error.context?.status === 404){ errMsg = 'Online payment is not available yet. Daily fees are currently switched off, so you can go online without paying.'; }
+          if(error.context?.status === 404){ errMsg = 'Online payment is not available right now. Please try again in a few minutes.'; }
           else { try { const body = await error.context.json(); errMsg = body?.error || error.message; } catch(_) { errMsg = error.message; } }
         } else { result = data; }
       } catch(e){ errMsg = e.message; }
