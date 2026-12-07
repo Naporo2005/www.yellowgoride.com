@@ -280,7 +280,9 @@
   <!-- ============ CANCEL TRIP MODAL ============ -->
   <!-- Ride request alert sound — separate file from the passenger app's sound.
        Loops until the driver accepts or declines the request. -->
-  <audio id="ride-request-sound" src="assets/sounds/driver-ride-alert.mp3" loop preload="auto"></audio>
+  <audio id="ride-request-sound" src="driver-ride-alert.mp3" loop preload="auto"></audio>
+  <!-- If a request is still unanswered after 15 seconds, the louder "peal" takes over -->
+  <audio id="ride-request-sound-urgent" src="driver-ride-alert-urgent.mp3" loop preload="auto"></audio>
 
   <script src="supabase-config.js"></script>
   <script src="maps-utils.js"></script>
@@ -413,17 +415,30 @@
       icon.className = soundMuted ? 'fa-solid fa-volume-xmark' : 'fa-solid fa-volume-high';
     }
 
+    let urgentTimer = null;
     function playRequestSound(){
       if(soundMuted) return;
+      stopRequestSound();
       const audio = document.getElementById('ride-request-sound');
       audio.currentTime = 0;
       audio.play().catch(err => console.warn('Could not play ride alert sound:', err.message));
       if(navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]);
+      // Not answered after 15 seconds? Switch to the louder, more urgent peal.
+      urgentTimer = setTimeout(() => {
+        if(soundMuted) return;
+        audio.pause(); audio.currentTime = 0;
+        const urgent = document.getElementById('ride-request-sound-urgent');
+        urgent.currentTime = 0;
+        urgent.play().catch(err => console.warn('Could not play urgent alert sound:', err.message));
+        if(navigator.vibrate) navigator.vibrate([600, 150, 600, 150, 600]);
+      }, 15000);
     }
     function stopRequestSound(){
-      const audio = document.getElementById('ride-request-sound');
-      audio.pause();
-      audio.currentTime = 0;
+      if(urgentTimer){ clearTimeout(urgentTimer); urgentTimer = null; }
+      ['ride-request-sound', 'ride-request-sound-urgent'].forEach(id => {
+        const a = document.getElementById(id);
+        if(a){ a.pause(); a.currentTime = 0; }
+      });
     }
 
     function getInitials(name){ if(!name) return '--'; return name.split(' ').map(n=>n[0]).slice(0,2).join('').toUpperCase(); }
