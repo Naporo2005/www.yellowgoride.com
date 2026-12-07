@@ -461,9 +461,10 @@ const comment = document.getElementById('rating-comment').value.trim();
 
 btn.disabled = true; btn.textContent = 'Submitting…';
 
-const { error } = await window.YellowRide.supabaseClient.from('ratings').upsert({
-ride_id: rideId, rated_by: currentProfile.id, rated_user: rideData.driver_id, stars: selectedStars, comment: comment || null
-}, { onConflict: 'ride_id,rated_by' });
+// The server checks this is your own completed ride and saves the rating.
+const { error } = await window.YellowRide.supabaseClient.rpc('rate_ride', {
+p_ride_id: rideId, p_stars: selectedStars, p_comment: comment || null
+});
 
 btn.disabled = false; btn.textContent = 'Submit Rating';
 
@@ -510,9 +511,9 @@ const details = document.getElementById('report-details').value.trim();
 
 btn.disabled = true; btn.textContent = 'Submitting…';
 
-const { error } = await window.YellowRide.supabaseClient.from('reports').insert({
-ride_id: rideId, reported_by: currentProfile.id, reported_user: rideData.driver_id,
-reason: selectedReason.value, details: details || null, status: 'open'
+// The server checks you were part of this ride and files the report.
+const { error } = await window.YellowRide.supabaseClient.rpc('report_ride', {
+p_ride_id: rideId, p_reason: selectedReason.value, p_details: details || null
 });
 
 btn.disabled = false; btn.textContent = 'Submit Report';
