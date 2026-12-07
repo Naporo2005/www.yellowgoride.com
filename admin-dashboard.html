@@ -606,10 +606,10 @@ Pending Review
 <div class="table-scroll">
 <table>
 <thead>
-<tr><th>Server</th><th>Document</th><th>Uploaded</th><th>Status</th><th></th></tr>
+<tr><th>Driver</th><th>Document</th><th>File</th><th>Uploaded</th><th>Status</th><th></th></tr>
 </thead>
 <tbody id="verification-body">
-<tr class="empty-row"><td colspan="5">Loading…</td></tr>
+<tr class="empty-row"><td colspan="6">Loading…</td></tr>
 </tbody>
 </table>
 </div>
@@ -846,7 +846,7 @@ const { data, error } = await db.from('driver_documents').select('*, drivers(dri
 const body = document.getElementById('verification-body');
 const countPill = document.getElementById('verify-count');
 
-if (error || !data || data.length === 0){ body.innerHTML = `<tr class="empty-row"><td colspan="5">No documents pending review.</td></tr>`; countPill.style.display = 'none'; return; }
+if (error || !data || data.length === 0){ body.innerHTML = `<tr class="empty-row"><td colspan="6">No documents pending review.</td></tr>`; countPill.style.display = 'none'; return; }
 
 countPill.style.display = 'inline-block';
 countPill.textContent = data.length;
@@ -855,6 +855,7 @@ body.innerHTML = data.map(doc => `
 <tr>
 <td>${escapeHtml(doc.drivers?.profiles?.full_name || 'Unknown')} <span style="color:var(--muted); font-size:11.5px;">(${doc.drivers?.driver_code || ''})</span></td>
 <td>${doc.document_type.replace(/_/g, ' ')}</td>
+<td><button class="table-btn" data-view-doc="${escapeHtml(doc.file_url)}">View</button></td>
 <td>${new Date(doc.uploaded_at).toLocaleDateString()}</td>
 <td><span class="pill pending">Pending</span></td>
 <td>
@@ -863,8 +864,22 @@ body.innerHTML = data.map(doc => `
 </td>
 </tr>`).join('');
 
+body.querySelectorAll('[data-view-doc]').forEach(btn => btn.addEventListener('click', () => viewDriverDocument(btn.dataset.viewDoc)));
 body.querySelectorAll('[data-approve]').forEach(btn => btn.addEventListener('click', () => reviewDocument(btn.dataset.approve, 'approved')));
 body.querySelectorAll('[data-reject]').forEach(btn => btn.addEventListener('click', () => reviewDocument(btn.dataset.reject, 'rejected')));
+}
+
+// Documents live in a PRIVATE bucket. This makes a link that stops working after 60 seconds,
+// so ID photos can't be shared or reused.
+async function viewDriverDocument(path){
+  const win = window.open('', '_blank');   // open first so phone browsers don't block the new tab
+  const { data, error } = await window.YellowRide.supabaseClient.storage.from('driver-documents').createSignedUrl(path, 60);
+  if (error || !data?.signedUrl){
+    if (win) win.close();
+    alert('Could not open this document: ' + (error?.message || 'unknown error'));
+    return;
+  }
+  if (win) win.location.href = data.signedUrl; else window.location.href = data.signedUrl;
 }
 
 async function reviewDocument(docId, decision){
