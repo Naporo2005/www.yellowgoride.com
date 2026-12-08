@@ -410,15 +410,16 @@ await loadRide();
 
 async function loadRide(){
 const { data, error } = await window.YellowRide.supabaseClient
-.from('rides').select('*, drivers(driver_code, profiles(full_name))')
+.from('rides').select('*, drivers!rides_driver_id_fkey(driver_code, profiles(full_name))')
 .eq('id', rideId).eq('passenger_id', currentProfile.id).single();
 
-if (error || !data){ document.querySelector('.trip-summary p').textContent = 'Trip not found.'; return; }
+if (error || !data){ document.querySelector('.trip-summary p').textContent = error ? ('Could not load this trip: ' + error.message) : 'Trip not found.'; return; }
 
 rideData = data;
-document.getElementById('driver-initials').textContent = getInitials(data.drivers?.profiles?.full_name);
-document.getElementById('driver-name').textContent = data.drivers?.profiles?.full_name || 'Driver';
-document.getElementById('driver-code').textContent = data.drivers?.driver_code || '';
+const drv = data.drivers || data.drivers_rides_driver_id_fkey || null;
+document.getElementById('driver-initials').textContent = getInitials(drv?.profiles?.full_name);
+document.getElementById('driver-name').textContent = drv?.profiles?.full_name || 'Driver';
+document.getElementById('driver-code').textContent = drv?.driver_code || '';
 
 const { data: existingRating } = await window.YellowRide.supabaseClient
 .from('ratings').select('*').eq('ride_id', rideId).eq('rated_by', currentProfile.id).maybeSingle();
@@ -454,9 +455,10 @@ document.getElementById('star-caption').textContent = selectedStars ? STAR_CAPTI
 }
 
 document.getElementById('submit-rating-btn').addEventListener('click', async () => {
-if (!selectedStars || !rideData) return;
-const btn = document.getElementById('submit-rating-btn');
 const statusEl = document.getElementById('rating-status');
+if (!rideData){ statusEl.style.color = 'var(--rust)'; statusEl.textContent = 'This trip could not be loaded. Please go back and open it again.'; return; }
+if (!selectedStars) return;
+const btn = document.getElementById('submit-rating-btn');
 const comment = document.getElementById('rating-comment').value.trim();
 
 btn.disabled = true; btn.textContent = 'Submitting…';
