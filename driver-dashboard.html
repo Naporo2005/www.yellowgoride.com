@@ -161,6 +161,27 @@
     .modal-cancel-dismiss{border-color:#2A2820;}
     .fee-status-card.none{border-color:#2A2820;}
   }
+
+/* ===== Emergency button ===== */
+.sos-btn{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-top:10px; padding:12px; border:1.5px solid #C62828; background:transparent; color:#C62828; border-radius:12px; font-weight:700; font-size:.95rem; cursor:pointer; }
+.sos-backdrop{ position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:flex-end; justify-content:center; z-index:99999; }
+.sos-backdrop.open{ display:flex; }
+.sos-sheet{ background:#fff; color:#25221A; width:100%; max-width:460px; border-radius:20px 20px 0 0; padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px)); font-family:inherit; }
+.sos-sheet h3{ margin:0 0 4px; font-size:1.15rem; color:#C62828; }
+.sos-sheet p.sos-note{ margin:0 0 12px; font-size:.85rem; color:#5C5748; }
+.sos-info{ border:1px solid #E6E1D0; border-radius:12px; padding:12px 14px; margin-bottom:14px; background:#FBF9F2; }
+.sos-info div{ display:flex; justify-content:space-between; gap:10px; padding:3px 0; font-size:.95rem; }
+.sos-info span:first-child{ color:#5C5748; }
+.sos-info strong{ text-align:right; }
+.sos-call{ display:block; text-align:center; text-decoration:none; padding:14px; border-radius:12px; font-weight:700; font-size:1rem; margin-bottom:8px; background:#C62828; color:#fff; }
+.sos-call.alt{ background:#8E1B1B; }
+.sos-close{ display:block; width:100%; padding:12px; border:1px solid #E6E1D0; background:transparent; color:inherit; border-radius:12px; font-weight:600; cursor:pointer; margin-top:4px; }
+@media (prefers-color-scheme: dark){
+ .sos-sheet{ background:#1B1A16; color:#F1EDE0; }
+ .sos-info{ background:#12110E; border-color:#2A2820; }
+ .sos-info span:first-child, .sos-sheet p.sos-note{ color:#B9B3A2; }
+ .sos-close{ border-color:#2A2820; }
+}
 </style>
 </head>
 <body>
@@ -747,7 +768,9 @@
             <div class="route-point"><i class="fa-solid fa-location-dot" style="color:var(--green);"></i> ${escapeHtml(ride.dropoff_address)}</div>
           </div>
           <div class="trip-actions" id="trip-actions"></div>
+          <button type="button" class="sos-btn" id="sos-btn"><i class="fa-solid fa-triangle-exclamation"></i> Emergency</button>
         </div>`;
+      document.getElementById('sos-btn').onclick = () => openSos(currentProfile?.full_name, driverRecord?.driver_code, driverRecord?.vehicle_plate_number);
       renderTripActionButtons(ride, passengerProfile?.phone_number);
       showTripOnMap(ride);
     }
@@ -991,5 +1014,35 @@
       }
     });
   </script>
+
+<!-- Emergency sheet -->
+<div class="sos-backdrop" id="sos-backdrop">
+<div class="sos-sheet" role="dialog" aria-modal="true" aria-labelledby="sos-title">
+<h3 id="sos-title">Emergency</h3>
+<p class="sos-note">Your details are shown below so you can give them to the police or your family.</p>
+<div class="sos-info">
+<div><span>Driver name</span><strong id="sos-name">—</strong></div>
+<div><span>Driver code</span><strong id="sos-code">—</strong></div>
+<div><span>Plate number</span><strong id="sos-plate">—</strong></div>
+</div>
+<a class="sos-call" href="tel:191">Call Police (191)</a>
+<a class="sos-call alt" href="tel:112">Call Emergency (112)</a>
+<button type="button" class="sos-close" id="sos-close">Close</button>
+</div>
+</div>
+<script>
+function openSos(name, code, plate){
+  document.getElementById('sos-name').textContent = name || '—';
+  document.getElementById('sos-code').textContent = code || '—';
+  document.getElementById('sos-plate').textContent = plate || '—';
+  document.getElementById('sos-backdrop').classList.add('open');
+}
+(function(){
+  const bd = document.getElementById('sos-backdrop');
+  const cl = document.getElementById('sos-close');
+  if (cl) cl.addEventListener('click', () => bd.classList.remove('open'));
+  if (bd) bd.addEventListener('click', e => { if (e.target === bd) bd.classList.remove('open'); });
+})();
+</script>
 </body>
 </html>
