@@ -1,13 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
+<meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>YellowGo Ride — Passenger Dashboard</title>
-<link rel="icon" href="favicon.ico" sizes="any">
-<link rel="icon" href="icon-32.png" type="image/png" sizes="32x32">
-<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>YellowGo Ride — Driver Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -15,551 +11,156 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{
---charcoal: #161512;
---white: #FFFCF5;
---yellow: #FFC93C;
---green: #0B6E4F;
---rust: #C4432B;
---line: #E8E1CF;
---muted: #8a8577;
---text: #161512;
-}
-*{box-sizing: border-box;
-margin: 0;
-padding: 0;
-}
-body{ font-family: 'Inter',sans-serif;
-background: var(--white);
-color: var(--text);
-min-height: 100vh;
-}
-@media (prefers-reduced-motion: reduce){*{animation-duration: 0.01ms !important;
-transition-duration: 0.01ms !important;
-}}
+  :root{
+    --charcoal:#161512; --white:#FFFCF5; --yellow:#FFC93C; --green:#0B6E4F;
+    --rust:#C4432B; --line:#E8E1CF; --muted:#8a8577; --text:#161512;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{ font-family:'Inter',sans-serif; background:var(--white); color:var(--text); min-height:100vh; }
+  @media (prefers-reduced-motion: reduce){*{animation-duration:0.01ms !important; transition-duration:0.01ms !important;}}
 
-.topnav{ display: flex;
-align-items: center;
-justify-content: space-between;
-padding: 14px 28px;
-background: var(--charcoal);
-color: var(--white);
-}
-.brand{display: flex;
-align-items: center;
-gap: 9px;
-font-family: 'Sora',sans-serif;
-font-weight: 800;
-font-size: 19px;
-}
-.brand .dot{width: 9px;
-height: 9px;
-border-radius: 50%;
-background: var(--yellow);
-}
-.nav-actions{display: flex;
-align-items: center;
-gap: 18px;
-}
-.icon-btn{background: none;
-border: none;
-color: var(--white);
-font-size: 17px;
-cursor: pointer;
-position: relative;
-padding: 6px;
-}
-.icon-btn .badge{
-position: absolute;
-top: -2px;
-right: -4px;
-min-width: 16px;
-height: 16px;
-padding: 0 4px;
-background: var(--rust);
-border-radius: 999px;
-border: 2px solid var(--charcoal);
-font-size: 9.5px;
-font-weight: 700;
-color: var(--white);
-line-height: 1;
-display: flex;
-align-items: center;
-justify-content: center;
-font-family: 'JetBrains Mono',monospace;
-}
-.avatar-btn{ width: 34px;
-height: 34px;
-border-radius: 50%;
-background: var(--yellow);
-color: var(--charcoal);
-display: flex;
-align-items: center;
-justify-content: center;
-font-family: 'Sora',sans-serif;
-font-weight: 700;
-font-size: 13px;
-border: none;
-cursor: pointer;
-}
+  .topnav{ display:flex; align-items:center; justify-content:space-between; padding:14px 28px; background:var(--charcoal); color:var(--white); flex-wrap:wrap; gap:10px; }
+  .brand{display:flex; align-items:center; gap:9px; font-family:'Sora',sans-serif; font-weight:800; font-size:19px;}
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:var(--yellow);}
+  .driver-code-chip{ font-family:'JetBrains Mono',monospace; font-size:11.5px; background:#242219; color:var(--yellow); padding:5px 10px; border-radius:999px; margin-left:6px; }
 
-.layout{display: grid;
-grid-template-columns: 400px 1fr;
-height: calc(100vh - 62px);
-}
-@media (max-width: 900px){ .layout{grid-template-columns: 1fr;
-height: auto;
-} .map-area{height: 280px;
-order: -1;
-} }
+  .availability-toggle{ display:flex; align-items:center; gap:10px; background:#242219; padding:6px 6px 6px 14px; border-radius:999px; }
+  .availability-label{font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.03em; color:var(--white);}
+  .toggle-switch{ width:46px; height:26px; border-radius:999px; background:#3a382f; position:relative; cursor:pointer; border:none; transition:background .2s; }
+  .toggle-switch.online{background:var(--green);}
+  .toggle-switch.locked{opacity:0.4; cursor:not-allowed;}
+  .toggle-switch .knob{ width:20px; height:20px; border-radius:50%; background:var(--white); position:absolute; top:3px; left:3px; transition:transform .2s; }
+  .toggle-switch.online .knob{transform:translateX(20px);}
 
-.side-panel{padding: 24px;
-overflow-y: auto;
-border-right: 1px solid var(--line);
-}
-.tabs-row{display: flex;
-gap: 6px;
-margin-bottom: 20px;
-background: #F1EDE0;
-border-radius: 999px;
-padding: 4px;
-}
-.tabs-row button{ flex: 1;
-border: none;
-background: none;
-padding: 9px 0;
-font-family: 'Sora',sans-serif;
-font-weight: 600;
-font-size: 13px;
-border-radius: 999px;
-cursor: pointer;
-color: var(--muted);
-transition: background .2s, color .2s;
-}
-.tabs-row button.active{background: var(--charcoal);
-color: var(--white);
-}
+  .nav-actions{display:flex; align-items:center; gap:16px;}
+  .icon-btn{background:none; border:none; color:var(--white); font-size:17px; cursor:pointer; position:relative; padding:6px;}
+  .icon-btn .badge{position:absolute; top:0; right:0; width:8px; height:8px; background:var(--rust); border-radius:50%; border:2px solid var(--charcoal);}
+  .avatar-btn{ width:34px; height:34px; border-radius:50%; background:var(--yellow); color:var(--charcoal); display:flex; align-items:center; justify-content:center; font-family:'Sora',sans-serif; font-weight:700; font-size:13px; border:none; cursor:pointer; }
 
-.panel-section{display: none;
-}
-.panel-section.active{display: block;
-}
+  .banner{ display:none; align-items:center; gap:10px; padding:12px 28px; font-size:13.5px; border-bottom:1px solid; }
+  .banner.show{display:flex;}
+  .banner.warn{background:rgba(196,67,43,0.08); color:var(--rust); border-color:rgba(196,67,43,0.25);}
+  .banner.info{background:rgba(255,201,60,0.12); color:#8a6a00; border-color:rgba(255,201,60,0.35);}
+  .banner a{color:inherit; font-weight:700; text-decoration:underline; cursor:pointer;}
 
-h2.section-title{font-family: 'Sora',sans-serif;
-font-size: 19px;
-font-weight: 700;
-margin-bottom: 4px;
-color: var(--text);
-}
-.section-sub{font-size: 13px;
-color: var(--muted);
-margin-bottom: 18px;
-}
+  .top-tabs{ display:flex; gap:6px; padding:14px 28px 0; border-bottom:1px solid var(--line); }
+  .top-tab{ padding:10px 16px; font-family:'Sora',sans-serif; font-weight:600; font-size:13.5px; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; }
+  .top-tab.active{color:var(--text); border-color:var(--yellow);}
 
-.field{margin-bottom: 14px;
-}
-.field label{display: block;
-font-size: 12px;
-font-weight: 600;
-margin-bottom: 6px;
-color: var(--text);
-}
-.input-with-icon{position: relative;
-}
-.input-with-icon i{position: absolute;
-left: 13px;
-top: 50%;
-transform: translateY(-50%);
-color: var(--muted);
-font-size: 13px;
-}
-.input-with-icon input{width: 100%;
-padding: 11px 14px 11px 34px;
-border: 1.5px solid var(--line);
-border-radius: 10px;
-font-size: 14px;
-background: var(--white);
-color: var(--text);
-}
-.input-with-icon input:focus{outline: none;
-border-color: var(--green);
-box-shadow: 0 0 0 3px rgba(11,110,79,0.12);
-}
+  .view{display:none; padding:24px 28px;}
+  .view.active{display:block;}
 
-/* Pickup: read-only auto-detected location display, not an editable input */
-.pickup-display{
-display: flex;
-align-items: center;
-gap: 10px;
-border: 1.5px solid var(--line);
-border-radius: 10px;
-padding: 11px 14px;
-background: #F8F6EE;
-font-size: 13.5px;
-}
-.pickup-display i.dot{color: var(--yellow);
-flex-shrink: 0;
-}
-.pickup-display .pickup-text{flex: 1;
-color: var(--text);
-}
-.pickup-display .pickup-text.placeholder{color: var(--muted);
-}
-.pickup-refresh-btn{ background: none;
-border: none;
-color: var(--green);
-font-size: 14px;
-cursor: pointer;
-padding: 4px;
-flex-shrink: 0;
-}
-.pickup-refresh-btn:hover{opacity: 0.7;
-}
-.pickup-refresh-btn.spinning i{animation: spin 1s linear infinite;
-}
-@keyframes spin{ to{ transform: rotate(360deg);
-} }
-.pickup-hint{font-size: 11.5px;
-color: var(--muted);
-margin-top: 6px;
-}
+  .layout{display:grid; grid-template-columns:1fr 380px; gap:0;}
+  @media (max-width: 960px){ .layout{grid-template-columns:1fr;} }
+  .side-area{padding-left:26px; border-left:1px solid var(--line);}
+  @media (max-width: 960px){ .side-area{border-left:none; border-top:1px solid var(--line); padding-left:0; margin-top:24px; padding-top:24px;} }
 
-.fav-chips{display: flex;
-gap: 6px;
-flex-wrap: wrap;
-margin-top: 8px;
-}
-.fav-chip{
-font-size: 12px;
-padding: 5px 10px;
-border-radius: 999px;
-background: #F1EDE0;
-color: var(--charcoal);
-cursor: pointer;
-border: none;
-}
-.fav-chip:hover{background: var(--line);
-}
-.fav-chip .chip-dist{ color: var(--muted);
-font-family: 'JetBrains Mono',monospace;
-font-size: 10.5px;
-margin-left: 4px;
-}
+  .stats-row{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:24px;}
+  @media (max-width:640px){ .stats-row{grid-template-columns:1fr 1fr;} }
+  .stat-card{border:1.5px solid var(--line); border-radius:14px; padding:16px;}
+  .stat-label{font-size:12px; color:var(--muted); font-family:'JetBrains Mono',monospace; margin-bottom:6px;}
+  .stat-value{font-family:'Sora',sans-serif; font-size:22px; font-weight:700; color:var(--text);}
+  .stat-value.green{color:var(--green);}
+  .stat-value.rust{color:var(--rust);}
 
-.distance-note{ background: #F8F6EE;
-border: 1px dashed var(--line);
-border-radius: 10px;
-padding: 12px 14px;
-font-size: 13px;
-color: var(--muted);
-margin-bottom: 16px;
-}
-.distance-note strong{color: var(--text);
-font-family: 'JetBrains Mono',monospace;
-}
+  h2.section-title{font-family:'Sora',sans-serif; font-size:19px; font-weight:700; margin-bottom:4px; color:var(--text);}
+  .section-sub{font-size:13px; color:var(--muted); margin-bottom:18px;}
 
-.btn-primary{ width: 100%;
-padding: 13px 0;
-background: var(--yellow);
-color: var(--charcoal);
-border: none;
-border-radius: 10px;
-font-family: 'Sora',sans-serif;
-font-weight: 700;
-font-size: 15px;
-cursor: pointer;
-transition: box-shadow .12s, transform .12s;
-}
-.btn-primary:hover{box-shadow: 0 6px 16px rgba(255,201,60,0.35);
-}
-.btn-primary:active{transform: scale(0.98);
-}
-.btn-primary:disabled{opacity: 0.55;
-cursor: not-allowed;
-}
+  .request-card{ border:2px solid var(--yellow); border-radius:16px; padding:20px; background:rgba(255,201,60,0.06); margin-bottom:20px; animation: glow 1.6s ease-in-out infinite; }
+  @keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(255,201,60,0.25);}50%{box-shadow:0 0 0 8px rgba(255,201,60,0);}}
+  .request-card-top{display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;}
+  .request-card-top span{font-family:'JetBrains Mono',monospace; font-size:11px; text-transform:uppercase; color:var(--muted);}
+  .route-line{display:flex; flex-direction:column; gap:10px; margin-bottom:16px;}
+  .route-point{display:flex; align-items:center; gap:10px; font-size:14px; color:var(--text);}
+  .request-actions{display:flex; gap:10px;}
+  .btn-accept{flex:1; padding:12px 0; background:var(--green); color:var(--white); border:none; border-radius:10px; font-family:'Sora',sans-serif; font-weight:700; font-size:14px; cursor:pointer;}
+  .btn-decline{flex:1; padding:12px 0; background:none; color:var(--rust); border:1.5px solid rgba(196,67,43,0.3); border-radius:10px; font-family:'Sora',sans-serif; font-weight:600; font-size:14px; cursor:pointer;}
 
-.btn-secondary{ width: 100%;
-padding: 11px 0;
-background: none;
-color: var(--rust);
-border: 1.5px solid rgba(196,67,43,0.3);
-border-radius: 10px;
-font-family: 'Sora',sans-serif;
-font-weight: 600;
-font-size: 14px;
-cursor: pointer;
-margin-top: 10px;
-}
-.btn-secondary:hover{background: rgba(196,67,43,0.06);
-}
+  .active-trip-card{border:1.5px solid var(--line); border-radius:16px; padding:20px; margin-bottom:20px;}
+  .status-badge{ display:inline-flex; align-items:center; gap:6px; font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500; padding:4px 10px; border-radius:999px; background:rgba(11,110,79,0.1); color:var(--green); text-transform:uppercase; letter-spacing:0.03em; margin-bottom:14px; }
+  .passenger-info{display:flex; align-items:center; gap:12px; margin-bottom:16px;}
+  .passenger-avatar{width:44px; height:44px; border-radius:50%; background:var(--charcoal); color:var(--yellow); display:flex; align-items:center; justify-content:center; font-family:'Sora',sans-serif; font-weight:700;}
+  .passenger-name{font-weight:600; font-size:14px; color:var(--text);}
+  .passenger-meta{font-size:12px; color:var(--muted);}
+  .trip-actions{display:flex; gap:8px; flex-wrap:wrap;}
+  .trip-actions button{padding:10px 16px; border-radius:8px; border:1.5px solid var(--line); background:none; font-size:13px; font-weight:600; cursor:pointer; color:var(--text);}
+  .trip-actions button.primary{background:var(--yellow); border:none; color:var(--charcoal);}
+  .trip-actions button.danger{border-color:rgba(196,67,43,0.3); color:var(--rust);}
 
-.ride-status-card{border: 1.5px solid var(--line);
-border-radius: 14px;
-padding: 18px;
-margin-bottom: 16px;
-}
-.status-badge{ display: inline-flex;
-align-items: center;
-gap: 6px;
-font-family: 'JetBrains Mono',monospace;
-font-size: 11px;
-font-weight: 500;
-padding: 4px 10px;
-border-radius: 999px;
-background: rgba(11,110,79,0.1);
-color: var(--green);
-text-transform: uppercase;
-letter-spacing: 0.03em;
-}
-.status-badge.pulsing::before{content: '';
-width: 6px;
-height: 6px;
-border-radius: 50%;
-background: var(--green);
-animation: pulse 1.4s ease-in-out infinite;
-display: inline-block;
-}
-@keyframes pulse{0%,100%{opacity: 1;
-}50%{opacity: 0.3;
-}}
+  .idle-state{text-align:center; padding:60px 20px; color:var(--muted);}
+  .idle-state i{font-size:32px; display:block; margin-bottom:14px; opacity:0.35;}
 
-.driver-code-display{ text-align: center;
-padding: 16px;
-margin-top: 14px;
-background: rgba(255,201,60,0.08);
-border-radius: 12px;
-}
-.driver-code-display .label{font-size: 11px;
-color: var(--muted);
-text-transform: uppercase;
-letter-spacing: 0.04em;
-margin-bottom: 4px;
-}
-.driver-code-display .code{font-family: 'JetBrains Mono',monospace;
-font-size: 22px;
-font-weight: 700;
-color: var(--text);
-}
-.driver-code-display .name{font-size: 13.5px;
-color: var(--text);
-margin-top: 4px;
-}
+  .history-item{border-bottom:1px solid var(--line); padding:12px 0;}
+  .history-top{display:flex; justify-content:space-between; align-items:baseline;}
+  .history-route{font-size:13px; font-weight:600; color:var(--text);}
+  .history-meta{font-size:11.5px; color:var(--muted); margin-top:2px;}
+  .empty-state{text-align:center; padding:30px 10px; color:var(--muted); font-size:13px;}
+  .empty-state i{font-size:22px; display:block; margin-bottom:8px; opacity:0.4;}
 
-.driver-actions{display: flex;
-gap: 8px;
-margin-top: 14px;
-}
-.driver-actions button{flex: 1;
-padding: 9px 0;
-border-radius: 8px;
-border: 1.5px solid var(--line);
-background: none;
-font-size: 13px;
-font-weight: 600;
-cursor: pointer;
-color: var(--text);
-}
-.driver-actions button:hover{background: #F8F6EE;
-}
+  .rating-summary{display:flex; align-items:center; gap:10px; margin-bottom:20px;}
+  .rating-stars{color:var(--yellow); font-size:15px;}
+  .rating-value{font-family:'Sora',sans-serif; font-weight:700; font-size:16px; color:var(--text);}
 
-.history-item{border-bottom: 1px solid var(--line);
-padding: 14px 0;
-}
-.history-top{display: flex;
-justify-content: space-between;
-align-items: baseline;
-}
-.history-route{font-size: 13.5px;
-font-weight: 600;
-color: var(--text);
-}
-.history-meta{font-size: 12px;
-color: var(--muted);
-margin-top: 3px;
-}
-.empty-state{text-align: center;
-padding: 40px 10px;
-color: var(--muted);
-font-size: 13.5px;
-}
-.empty-state i{font-size: 26px;
-display: block;
-margin-bottom: 10px;
-opacity: 0.4;
-}
+  #driver-map{height:52vh; min-height:320px; max-height:480px; border-radius:14px; overflow:hidden; border:1.5px solid var(--line); margin-top:20px;}
+  .yr-route-info{background:#161512; color:#FFFCF5; padding:7px 12px; border-radius:10px; font-size:13px; font-weight:600; box-shadow:0 2px 8px rgba(0,0,0,0.25);}
+  .yr-fit-btn{background:#FFC93C; color:#161512; border:2px solid #161512; border-radius:10px; padding:8px 12px; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,0.25);}
+  .yr-tip{font-weight:700; font-size:12px;}
 
-.map-area{ position: relative;
-background: linear-gradient(#F1EDE0 1px, transparent 1px) 0 0/28px 28px, linear-gradient(90deg, #F1EDE0 1px, transparent 1px) 0 0/28px 28px, var(--white);
-}
-#map-canvas{width: 100%;
-height: 100%;
-}
+  .fee-status-card{ border:1.5px solid var(--line); border-radius:16px; padding:22px; margin-bottom:24px; text-align:center; }
+  .fee-status-card.cleared{border-color:var(--green); background:rgba(11,110,79,0.05);}
+  .fee-status-card.pending{border-color:var(--yellow); background:rgba(255,201,60,0.06);}
+  .fee-status-card.none{border-color:var(--line);}
+  .fee-status-icon{font-size:30px; margin-bottom:10px;}
+  .fee-status-card.cleared .fee-status-icon{color:var(--green);}
+  .fee-status-card.pending .fee-status-icon{color:#8a6a00;}
+  .fee-status-card.none .fee-status-icon{color:var(--muted);}
+  .fee-status-title{font-family:'Sora',sans-serif; font-weight:700; font-size:16px; margin-bottom:4px; color:var(--text);}
+  .fee-status-sub{font-size:13px; color:var(--muted);}
 
-/* Notification dropdown */
-.notif-dropdown{
-display: none;
-position: absolute;
-top: 56px;
-right: 16px;
-width: 320px;
-max-width: calc(100vw - 32px);
-background: var(--white);
-border-radius: 14px;
-box-shadow: 0 12px 32px rgba(0,0,0,0.18);
-max-height: 400px;
-overflow-y: auto;
-z-index: 5000;
-border: 1px solid var(--line);
-}
-.notif-dropdown.show{display: block;
-}
-.notif-header{padding: 14px 16px;
-font-family: 'Sora',sans-serif;
-font-weight: 700;
-font-size: 14px;
-border-bottom: 1px solid var(--line);
-color: var(--text);
-}
-.notif-item{padding: 12px 16px;
-border-bottom: 1px solid var(--line);
-font-size: 13px;
-cursor: default;
-}
-.notif-item:last-child{border-bottom: none;
-}
-.notif-item.unread{background: rgba(255,201,60,0.06);
-}
-.notif-item .notif-title{font-weight: 600;
-color: var(--text);
-margin-bottom: 2px;
-}
-.notif-item .notif-body{color: var(--muted);
-font-size: 12px;
-}
-.notif-item .notif-time{color: var(--muted);
-font-size: 10.5px;
-margin-top: 4px;
-font-family: 'JetBrains Mono',monospace;
-}
+  .fee-instructions{background:#F8F6EE; border-radius:12px; padding:16px; margin-bottom:20px; font-size:13.5px; color:var(--text);}
+  .fee-instructions .momo-number{font-family:'JetBrains Mono',monospace; font-size:17px; font-weight:700; color:var(--text); margin:6px 0;}
 
-/* Cancel options (inline in the side panel) */
-.cancel-inline{background: var(--white);
-border: 1.5px solid var(--line);
-border-radius: 14px;
-padding: 18px;
-margin-top: 4px;
-}
-.cancel-inline h3{font-family: 'Sora',sans-serif;
-font-size: 17px;
-margin-bottom: 14px;
-color: var(--text);
-}
-@media (prefers-color-scheme: dark){ .cancel-inline{background: #161512; border-color: #2A2820;} }
-/* Cancel modal (old overlay, no longer used) */
-.modal-backdrop{ display: none;
-position: fixed;
-inset: 0;
-background: rgba(22,21,18,0.5);
-z-index: 100;
-align-items: center;
-justify-content: center;
-padding: 20px;
-}
-.modal-backdrop.show{display: flex;
-}
-.modal-card{background: var(--white);
-border-radius: 16px;
-padding: 24px;
-max-width: 380px;
-width: 100%;
-}
-.modal-card h3{font-family: 'Sora',sans-serif;
-font-size: 17px;
-margin-bottom: 14px;
-color: var(--text);
-}
-.reason-option{border: 1.5px solid var(--line);
-border-radius: 10px;
-padding: 11px 14px;
-font-size: 13.5px;
-cursor: pointer;
-display: flex;
-align-items: center;
-gap: 9px;
-margin-bottom: 8px;
-color: var(--text);
-}
-.reason-option.selected{border-color: var(--rust);
-background: rgba(196,67,43,0.05);
-}
-.modal-actions{display: flex;
-gap: 10px;
-margin-top: 16px;
-}
-.modal-actions button{flex: 1;
-padding: 11px 0;
-border-radius: 9px;
-font-weight: 600;
-font-size: 13.5px;
-cursor: pointer;
-}
-.modal-cancel-confirm{background: var(--rust);
-color: var(--white);
-border: none;
-}
-.modal-cancel-dismiss{background: none;
-border: 1.5px solid var(--line);
-color: var(--text);
-}
+  .field{margin-bottom:14px; max-width:380px;}
+  .field label{display:block; font-size:12.5px; font-weight:600; margin-bottom:6px; color:var(--text);}
+  .field input{width:100%; padding:11px 14px; border:1.5px solid var(--line); border-radius:10px; font-size:14px; background:var(--white); color:var(--text);}
+  .field input:focus{outline:none; border-color:var(--green); box-shadow:0 0 0 3px rgba(11,110,79,0.12);}
+  .btn-primary{ padding:12px 22px; background:var(--yellow); color:var(--charcoal); border:none; border-radius:10px; font-family:'Sora',sans-serif; font-weight:700; font-size:14px; cursor:pointer; }
+  .btn-primary:disabled{opacity:0.55; cursor:not-allowed;}
 
-@media (prefers-color-scheme: dark){
-:root{ --text: #F1EDE0;
-}
-body{background: #0F0E0C;
-}
-.side-panel{border-color: #2A2820;
-}
-.tabs-row{background: #211F1A;
-}
-.input-with-icon input{background: #1B1A16;
-border-color: #2A2820;
-}
-.pickup-display{background: #1B1A16;
-border-color: #2A2820;
-}
-/* FIX: .fav-chip previously had no dark-mode override — its background
-       stayed the light #F1EDE0 while its text (var(--text)) turned light too,
-       making the chip text invisible (light text on light background). */
-.fav-chip{background: #211F1A;
-color: var(--text);
-}
-.fav-chip:hover{background: #2A2820;
-}
-.distance-note{background: #1B1A16;
-border-color: #2A2820;
-}
-.ride-status-card, .history-item{border-color: #2A2820;
-}
-.driver-actions button{border-color: #2A2820;
-}
-.modal-card{background: #161512;
-}
-.reason-option{border-color: #2A2820;
-}
-.modal-cancel-dismiss{border-color: #2A2820;
-}
-.driver-code-display{background: rgba(255,201,60,0.06);
-}
-.map-area{background: linear-gradient(#211F1A 1px, transparent 1px) 0 0/28px 28px, linear-gradient(90deg,#211F1A 1px, transparent 1px) 0 0/28px 28px, #16150F;
-}
-.notif-dropdown{background: #161512;
-border-color: #2A2820;
-}
-.notif-header{border-color: #2A2820;
-}
-.notif-item{border-color: #2A2820;
-}
-}
+  .fee-history-item{display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); font-size:13px; color:var(--text);}
+  .pill{font-family:'JetBrains Mono',monospace; font-size:10.5px; font-weight:500; padding:3px 9px; border-radius:999px; text-transform:uppercase;}
+  .pill.approved{background:rgba(11,110,79,0.12); color:var(--green);}
+  .pill.pending{background:rgba(255,201,60,0.2); color:#8a6a00;}
+  .pill.rejected{background:rgba(196,67,43,0.12); color:var(--rust);}
+
+  .cancel-inline{background:var(--white); border:1.5px solid var(--line); border-radius:14px; padding:18px; margin:12px 0;}
+  .cancel-inline h3{font-family:'Sora',sans-serif; font-size:17px; margin-bottom:14px; color:var(--text);}
+  .modal-backdrop{ display:none; position:fixed; inset:0; background:rgba(22,21,18,0.5); z-index:100; align-items:center; justify-content:center; padding:20px; }
+  .modal-backdrop.show{display:flex;}
+  .modal-card{background:var(--white); border-radius:16px; padding:24px; max-width:380px; width:100%;}
+  .modal-card h3{font-family:'Sora',sans-serif; font-size:17px; margin-bottom:14px; color:var(--text);}
+  .reason-option{border:1.5px solid var(--line); border-radius:10px; padding:11px 14px; font-size:13.5px; cursor:pointer; display:flex; align-items:center; gap:9px; margin-bottom:8px; color:var(--text);}
+  .reason-option.selected{border-color:var(--rust); background:rgba(196,67,43,0.05);}
+  .modal-actions{display:flex; gap:10px; margin-top:16px;}
+  .modal-actions button{flex:1; padding:11px 0; border-radius:9px; font-weight:600; font-size:13.5px; cursor:pointer;}
+  .modal-cancel-confirm{background:var(--rust); color:var(--white); border:none;}
+  .modal-cancel-dismiss{background:none; border:1.5px solid var(--line); color:var(--text);}
+
+  /* ============ DARK MODE ============ */
+  @media (prefers-color-scheme: dark){
+    :root{ --text:#F1EDE0; }
+    body{background:#0F0E0C;}
+    .side-area, .top-tabs{border-color:#2A2820;}
+    .stat-card, .active-trip-card, .history-item, .fee-status-card, .field input, .request-card{border-color:#2A2820;}
+    .field input{background:#1B1A16;}
+    .fee-instructions{background:#1B1A16;}
+    .modal-card{background:#161512;}
+    .reason-option{border-color:#2A2820;}
+    .trip-actions button{border-color:#2A2820;}
+    .trip-actions button.primary{color:var(--charcoal);}
+    .modal-cancel-dismiss{border-color:#2A2820;}
+    .fee-status-card.none{border-color:#2A2820;}
+  }
 
 /* ===== Emergency button ===== */
 .sos-btn{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-top:10px; padding:12px; border:1.5px solid #C62828; background:transparent; color:#C62828; border-radius:12px; font-weight:700; font-size:.95rem; cursor:pointer; }
@@ -585,870 +186,840 @@ border-color: #2A2820;
 </head>
 <body>
 
-<div class="topnav">
-<div class="brand">
-<span class="dot"></span>YellowGo Ride
-</div>
-<div class="nav-actions">
-<button class="icon-btn" id="notif-btn"><i class="fa-solid fa-bell"></i><span class="badge" id="notif-badge" style="display:none;"></span></button>
-<button class="avatar-btn" id="avatar-btn">--</button>
-</div>
-</div>
-
-<div class="notif-dropdown" id="notif-dropdown">
-<div class="notif-header">
-Notifications
-</div>
-<div id="notif-list">
-<div class="empty-state" style="padding:24px 10px;">
-<i class="fa-solid fa-bell-slash"></i>No notifications yet.
-</div>
-</div>
-</div>
-
-<div class="layout">
-<div class="side-panel">
-<div class="tabs-row">
-<button class="active" data-panel="request">Request</button>
-<button data-panel="history">History</button>
-<button data-panel="favorites">Favorites</button>
-</div>
-
-<!-- REQUEST TAB -->
-<div class="panel-section active" id="panel-request">
-<div id="request-form-block">
-<h2 class="section-title">Where to?</h2>
-<p class="section-sub">
-We'll find the nearest available driver. Fares are agreed directly with your driver.
-</p>
-
-<div class="field">
-<label>Pickup location</label>
-<div class="pickup-display">
-<i class="fa-solid fa-circle-dot dot"></i>
-<span class="pickup-text placeholder" id="pickup-text">Detecting your location…</span>
-<button class="pickup-refresh-btn" id="pickup-refresh-btn" title="Refresh location"><i class="fa-solid fa-rotate"></i></button>
-</div>
-<div class="pickup-hint" id="pickup-hint">
-We use your current location so your driver knows exactly where to meet you.
-</div>
-</div>
-
-<div class="field" style="position:relative;">
-<label for="dropoff-input">Drop-off location</label>
-<div class="input-with-icon">
-<i class="fa-solid fa-location-dot" style="color:var(--green);"></i>
-<input type="text" id="dropoff-input" placeholder="Type any destination — e.g. Tamale Teaching Hospital" autocomplete="off" />
-</div>
-<div class="yr-autocomplete-dropdown" id="dropoff-dropdown"></div>
-<div class="fav-chips" id="popular-chips-dropoff"></div>
-<div class="fav-chips" id="fav-chips"></div>
-<button type="button" class="fav-chip" id="pin-dropoff-btn" style="margin-top:8px;"><i class="fa-solid fa-location-crosshairs"></i> Pin on map</button>
-<div class="pickup-hint" id="pin-dropoff-hint">Can't type it or can't find it? Tap "Pin on map", then drag the green pin (or tap the map) to where you are going.</div>
-</div>
-
-<div class="field-hint" style="font-size:11.5px; color:var(--muted); margin-top:-8px; margin-bottom:14px;">
-Not listed? Type it and tap Request Ride — we'll show the closest match on the map to confirm. If there's no match, your typed address goes straight to the driver.
-</div>
-
-<div class="distance-note">
-<span>Estimated distance</span>
-<strong id="distance-value">—</strong>
-</div>
-
-<div class="status-msg" id="request-status" style="margin-top:10px; font-size:13px;"></div>
-<button class="btn-primary" id="request-ride-btn">Request Ride</button>
-</div>
-
-<div id="active-ride-block" style="display:none;">
-<div class="ride-status-card">
-<span class="status-badge pulsing" id="ride-status-badge">Requested</span>
-<p style="font-size:13.5px; margin-top:12px; color:var(--muted);" id="ride-status-text">
-Looking for a nearby driver…
-</p>
-
-<div class="driver-code-display" id="driver-code-block" style="display:none;">
-<div class="label">
-Your Driver
-</div>
-<div class="code" id="driver-code-value">
-—
-</div>
-<div class="name" id="driver-name-value">
-—
-</div>
-</div>
-
-<div class="driver-actions" id="driver-actions-block" style="display:none;">
-<button id="call-driver-btn"><i class="fa-solid fa-phone"></i> Call</button>
-<button id="message-driver-btn"><i class="fa-solid fa-comment"></i> Message</button>
-</div>
-<button type="button" class="sos-btn" id="sos-btn" style="display:none;"><i class="fa-solid fa-triangle-exclamation"></i> Emergency</button>
-</div>
-<button class="btn-secondary" id="cancel-ride-btn">Cancel Request</button>
-</div>
-
-<!-- Cancel options: shown in the side panel (in place of the ride card), so the map can never cover them -->
-<div class="cancel-inline" id="cancel-modal" style="display:none;">
-<h3>Why are you cancelling?</h3>
-<div id="cancel-reason-options">
-<label class="reason-option"><input type="radio" name="cancel-reason" value="could_not_agree_price" style="display:none;" /> Couldn't agree on a price</label>
-<label class="reason-option"><input type="radio" name="cancel-reason" value="driver_unavailable" style="display:none;" /> Driver not available</label>
-<label class="reason-option"><input type="radio" name="cancel-reason" value="other" style="display:none;" /> Other</label>
-</div>
-<div class="modal-actions">
-<button class="modal-cancel-dismiss" id="cancel-modal-dismiss">Never mind</button>
-<button class="modal-cancel-confirm" id="cancel-modal-confirm" disabled>Cancel Ride</button>
-</div>
-</div>
-</div>
-
-<!-- HISTORY TAB -->
-<div class="panel-section" id="panel-history">
-<h2 class="section-title">Ride History</h2>
-<p class="section-sub">
-Your past trips.
-</p>
-<div id="history-list">
-<div class="empty-state">
-<i class="fa-solid fa-clock-rotate-left"></i>Loading your rides…
-</div>
-</div>
-</div>
-
-<!-- FAVORITES TAB -->
-<div class="panel-section" id="panel-favorites">
-<h2 class="section-title">Favorite Locations</h2>
-<p class="section-sub">
-Save places you go often for faster booking.
-</p>
-<div class="field">
-<label for="fav-label">Label</label>
-<div class="input-with-icon">
-<i class="fa-solid fa-tag"></i><input type="text" id="fav-label" placeholder="e.g. Home, Work" />
-</div>
-</div>
-<div class="field">
-<label for="fav-address">Address</label>
-<div class="input-with-icon">
-<i class="fa-solid fa-map-pin"></i><input type="text" id="fav-address" placeholder="Street / landmark" />
-</div>
-</div>
-<button class="btn-primary" id="save-fav-btn">Save Location</button>
-<div id="favorites-list" style="margin-top:20px;"></div>
-</div>
-</div>
-
-<div class="map-area">
-<div id="map-canvas"></div>
-<div id="pin-banner" style="display:none; position:absolute; left:10px; right:10px; bottom:10px; z-index:1000; background:#1B1A16; color:#fff; border-radius:12px; padding:10px 12px; align-items:center; justify-content:space-between; gap:10px; font-size:13.5px; box-shadow:0 4px 14px rgba(0,0,0,.35);">
-<span>Drag the green pin (or tap the map) to your destination.</span>
-<button type="button" id="pin-done-btn" style="border:none; background:#F5B800; color:#25221A; font-weight:700; border-radius:8px; padding:8px 14px; cursor:pointer;">Done</button>
-</div>
-</div>
-</div>
-
-<script src="supabase-config.js"></script>
-<script src="maps-utils.js"></script>
-<script>
-let currentProfile = null;
-let activeRideId = null;
-let rideUnsubscribe = null;
-let rideStatusPollInterval = null;
-let driverLocationUnsubscribe = null;
-let notifChannel = null;
-
-let map = null, pickupMarker = null, dropoffMarker = null, driverMarker = null, routeLine = null;
-let pickupCoords = null, dropoffCoords = null, currentDistanceKm = null;
-let pickupAddressText = null;
-
-(async function init(){
-currentProfile = await window.YellowRide.requireRole('passenger');
-if (!currentProfile) return;
-
-document.getElementById('avatar-btn').textContent = getInitials(currentProfile.full_name);
-map = createMap('map-canvas');
-setupAddressAutocomplete();
-detectPickupLocation();
-await loadFavorites();
-await checkForActiveRide();
-await loadRideHistory();
-await loadNotifications();
-subscribeToNotifications();
-})();
-
-function getInitials(name){ if (!name) return '--'; return name.split(' ').map(n=>n[0]).slice(0, 2).join('').toUpperCase(); }
-function escapeHtml(str){ const div = document.createElement('div'); div.textContent = str || ''; return div.innerHTML; }
-
-document.querySelectorAll('.tabs-row button').forEach(btn => {
-btn.addEventListener('click', () => {
-document.querySelectorAll('.tabs-row button').forEach(b => b.classList.remove('active'));
-document.querySelectorAll('.panel-section').forEach(p => p.classList.remove('active'));
-btn.classList.add('active');
-document.getElementById('panel-' + btn.dataset.panel).classList.add('active');
-});
-});
-
-// ============ PICKUP: AUTO-DETECTED CURRENT LOCATION ============
-// Uses jsonv2 + addressdetails so buildShortAddress() (shared from
-// maps-utils.js) can trim this down to e.g. "Zagyuli, Sagnarigu, Northern
-// Region" instead of the full "Zagyuli, Sagnarigu Municipal District,
-// Northern Region, Ghana" that Nominatim returns by default.
-async function reverseGeocode(lat, lng){
-return await reverseGeocodeGeo(lat, lng);
-}
-
-// Draggable pins: passengers can fine-tune pickup / drop-off by dragging.
-function makePickupMarker(lat, lng){
-const m = L.marker([lat, lng], { icon: YR_ICONS.pickup, draggable: true, autoPan: true }).addTo(map);
-m.on('dragend', async () => {
-const p = m.getLatLng();
-pickupCoords = { lat: p.lat, lng: p.lng };
-const textEl = document.getElementById('pickup-text');
-const hintEl = document.getElementById('pickup-hint');
-textEl.textContent = 'Updating pickup…';
-const address = await reverseGeocode(p.lat, p.lng);
-pickupAddressText = address || `Pinned location (${p.lat.toFixed(5)}, ${p.lng.toFixed(5)})`;
-textEl.textContent = pickupAddressText;
-textEl.classList.remove('placeholder');
-hintEl.textContent = 'Pickup set to the spot you dragged the pin to.';
-recalcRoute();
-renderPopularChips();
-});
-return m;
-}
-
-function makeDropoffMarker(lat, lng){
-const m = L.marker([lat, lng], { icon: YR_ICONS.dropoff, draggable: true, autoPan: true }).addTo(map);
-m.on('dragend', async () => {
-const p = m.getLatLng();
-dropoffCoords = { lat: p.lat, lng: p.lng };
-recalcRoute();
-const address = await reverseGeocode(p.lat, p.lng);
-dropoffInput.value = address || `Pinned location (${p.lat.toFixed(5)}, ${p.lng.toFixed(5)})`;
-});
-return m;
-}
-
-function detectPickupLocation(){
-const textEl = document.getElementById('pickup-text');
-const hintEl = document.getElementById('pickup-hint');
-const refreshBtn = document.getElementById('pickup-refresh-btn');
-
-if (!navigator.geolocation){
-textEl.textContent = 'Location unavailable — enter pickup manually below.';
-textEl.classList.remove('placeholder');
-showManualPickupFallback();
-return;
-}
-
-refreshBtn.classList.add('spinning');
-textEl.textContent = 'Detecting your location…';
-textEl.classList.add('placeholder');
-
-const onPos = async (pos) => {
-const { latitude, longitude } = pos.coords;
-pickupCoords = { lat: latitude, lng: longitude };
-const manualWrap = document.getElementById('pickup-manual-wrap');
-if (manualWrap) manualWrap.remove();
-
-if (pickupMarker) map.removeLayer(pickupMarker);
-pickupMarker = makePickupMarker(latitude, longitude);
-map.setView([latitude, longitude], 15);
-
-const address = await reverseGeocode(latitude, longitude);
-pickupAddressText = address || `Current location (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`;
-
-textEl.textContent = pickupAddressText;
-textEl.classList.remove('placeholder');
-hintEl.textContent = 'This is your current GPS location. Drag the yellow pin to adjust.';
-refreshBtn.classList.remove('spinning');
-recalcRoute();
-renderPopularChips(); // re-sort suggested places now that we know where the passenger is
-};
-const onFail = (err) => {
-console.warn('Geolocation error:', err.message);
-refreshBtn.classList.remove('spinning');
-textEl.textContent = err.code === 1
-? "Location is blocked for this site. Allow location in your browser settings, or enter your pickup below."
-: "Couldn't detect your location — enter it manually below.";
-textEl.classList.remove('placeholder');
-showManualPickupFallback();
-};
-navigator.geolocation.getCurrentPosition(onPos, (err) => {
-if (err.code === 1) return onFail(err);
-// GPS often times out indoors: retry once with network/Wi-Fi location
-navigator.geolocation.getCurrentPosition(onPos, onFail, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
-}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
-}
-
-// Fallback: only shown if geolocation is denied/unavailable, so passengers
-// aren't stuck unable to request a ride at all.
-function showManualPickupFallback(){
-const container = document.querySelector('#request-form-block .field:first-of-type');
-if (document.getElementById('pickup-manual-input')) return; // already added
-const manualField = document.createElement('div');
-manualField.id = 'pickup-manual-wrap';
-manualField.style.marginTop = '10px';
-manualField.style.position = 'relative';
-manualField.innerHTML = `
-<div class="input-with-icon">
-<i class="fa-solid fa-circle-dot" style="color:var(--yellow);"></i>
-<input type="text" id="pickup-manual-input" placeholder="Type your pickup location" autocomplete="off" />
-</div>
-<div class="yr-autocomplete-dropdown" id="pickup-manual-dropdown"></div>`;
-container.appendChild(manualField);
-
-const manualInput = document.getElementById('pickup-manual-input');
-const manualDropdown = document.getElementById('pickup-manual-dropdown');
-attachAddressAutocomplete(manualInput, manualDropdown, (result) => {
-pickupCoords = { lat: result.lat, lng: result.lng };
-pickupAddressText = result.label;
-document.getElementById('pickup-text').textContent = result.label;
-document.getElementById('pickup-text').classList.remove('placeholder');
-if (pickupMarker) map.removeLayer(pickupMarker);
-pickupMarker = makePickupMarker(pickupCoords.lat, pickupCoords.lng);
-map.setView([pickupCoords.lat, pickupCoords.lng], 16);
-recalcRoute();
-renderPopularChips(); // re-sort suggested places now that we know where the passenger is
-});
-}
-
-document.getElementById('pickup-refresh-btn').addEventListener('click', detectPickupLocation);
-
-// ============ DROPOFF: FREEFORM, AUTOCOMPLETE OPTIONAL ============
-const dropoffInput = document.getElementById('dropoff-input');
-
-// Approximate coordinates for common Tamale landmarks, used only to SORT
-// suggestions by distance from the passenger's current pickup point.
-// These are best-effort estimates, not survey-precise — good enough for
-// ranking "closest first", since the actual dropoff pin is still set by
-// a real geocode lookup (searchAndSelectDropoff) when a chip is tapped.
-const POPULAR_PLACES = [
-{ name: "Tamale Central Market", lat: 9.4034, lng: -0.8424 },
-{ name: "Tamale Teaching Hospital", lat: 9.4159, lng: -0.8421 },
-{ name: "Kamina Barracks", lat: 9.4351, lng: -0.8482 },
-{ name: "Education Ridge", lat: 9.4225, lng: -0.8367 },
-{ name: "Lamashegu", lat: 9.4271, lng: -0.8447 },
-{ name: "Sakasaka", lat: 9.3969, lng: -0.8144 },
-{ name: "Kalpohin", lat: 9.4193, lng: -0.8542 },
-{ name: "Vittin", lat: 9.4370, lng: -0.8290 },
-{ name: "Choggu", lat: 9.4453, lng: -0.8395 },
-{ name: "WA Junction", lat: 9.4084, lng: -0.8624 },
-{ name: "Gumbihini Roundabout", lat: 9.3922, lng: -0.8558 },
-];
-const CLOSEST_PLACES_COUNT = 6;
-
-function renderPopularChips(){
-const el = document.getElementById('popular-chips-dropoff');
-el.innerHTML = '';
-
-let placesToShow;
-if (pickupCoords){
-// Sort by real distance from where the passenger actually is right now
-placesToShow = POPULAR_PLACES
-.map(p => ({ ...p, dist: distanceKm(pickupCoords.lat, pickupCoords.lng, p.lat, p.lng) }))
-.sort((a, b) => a.dist - b.dist)
-.slice(0, CLOSEST_PLACES_COUNT);
-} else {
-// Pickup not detected yet — show the first few in default order,
-// will re-sort automatically once location comes through.
-placesToShow = POPULAR_PLACES.slice(0, CLOSEST_PLACES_COUNT);
-}
-
-placesToShow.forEach(place => {
-const chip = document.createElement('button');
-chip.className = 'fav-chip';
-chip.innerHTML = place.dist !== undefined
-? `${place.name}<span class="chip-dist">${place.dist < 1 ? Math.round(place.dist * 1000) + 'm': place.dist.toFixed(1) + 'km'}</span>`: place.name;
-chip.addEventListener('click', () => searchAndSelectDropoff(place.name));
-el.appendChild(chip);
-});
-}
-
-async function searchAndSelectDropoff(placeName){
-const dropdownEl = document.getElementById('dropoff-dropdown');
-dropoffInput.value = placeName;
-dropdownEl.innerHTML = `<div class="yr-autocomplete-item">Searching…</div>`;
-dropdownEl.style.display = 'block';
-
-const results = await geocodeAddress(`${placeName}, Tamale, Ghana`);
-if (!results.length){
-dropdownEl.style.display = 'none';
-return; // typed text stays — freeform submit will still work
-}
-dropdownEl.innerHTML = results.map((r, i) => `<div class="yr-autocomplete-item" data-idx="${i}">${r.label}</div>`).join('');
-dropdownEl.querySelectorAll('.yr-autocomplete-item[data-idx]').forEach((el, i) => {
-el.addEventListener('click', () => {
-dropoffInput.value = results[i].label;
-dropdownEl.style.display = 'none';
-selectDropoff(results[i]);
-});
-});
-}
-
-function selectDropoff(result){
-dropoffCoords = { lat: result.lat, lng: result.lng };
-if (dropoffMarker) map.removeLayer(dropoffMarker);
-dropoffMarker = makeDropoffMarker(dropoffCoords.lat, dropoffCoords.lng);
-recalcRoute();
-if (!pickupCoords) map.setView([dropoffCoords.lat, dropoffCoords.lng], 16);
-}
-
-// ---- Pin the drop-off on the map (drag the green pin or tap the map) ----
-let pinMode = false, pinClickBound = false;
-
-function hidePinBanner(){
-pinMode = false;
-const b = document.getElementById('pin-banner');
-if (b) b.style.display = 'none';
-}
-
-async function setDropoffFromLatLng(ll, overwriteText){
-dropoffCoords = { lat: ll.lat, lng: ll.lng };
-if (dropoffMarker) dropoffMarker.setLatLng([ll.lat, ll.lng]);
-else dropoffMarker = makeDropoffMarker(ll.lat, ll.lng);
-recalcRoute();
-if (overwriteText || !dropoffInput.value.trim()){
-const address = await reverseGeocode(ll.lat, ll.lng);
-dropoffInput.value = address || `Pinned location (${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)})`;
-}
-}
-
-function placeDropoffPin(){
-if (!pinClickBound){
-pinClickBound = true;
-map.on('click', (e) => { if (pinMode) setDropoffFromLatLng(e.latlng, true); });
-}
-let ll;
-if (dropoffCoords){
-ll = { lat: dropoffCoords.lat, lng: dropoffCoords.lng };
-} else {
-// Start near the middle of the map, nudged away from the pickup pin so the two don't overlap
-const size = map.getSize();
-ll = map.containerPointToLatLng(L.point(size.x / 2 + 55, size.y / 2 - 55));
-}
-setDropoffFromLatLng(ll, false);
-pinMode = true;
-const b = document.getElementById('pin-banner');
-if (b) b.style.display = 'flex';
-document.getElementById('map-canvas').scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
-
-document.getElementById('pin-dropoff-btn').addEventListener('click', placeDropoffPin);
-document.getElementById('pin-done-btn').addEventListener('click', () => {
-hidePinBanner();
-document.getElementById('request-ride-btn').scrollIntoView({ behavior: 'smooth', block: 'center' });
-});
-
-// If the passenger edits the dropoff text after selecting a match, the old
-// coordinates no longer correspond to what's typed — clear them so submit
-// falls back to a fresh geocode (or freeform) instead of using a stale pin.
-dropoffInput.addEventListener('input', () => {
-dropoffCoords = null;
-currentDistanceKm = null;
-document.getElementById('distance-value').textContent = '—';
-if (dropoffMarker){ map.removeLayer(dropoffMarker); dropoffMarker = null; }
-hidePinBanner();
-});
-
-function setupAddressAutocomplete(){
-attachAddressAutocomplete(dropoffInput, document.getElementById('dropoff-dropdown'), selectDropoff, () => pickupCoords);
-renderPopularChips();
-}
-
-function recalcRoute(){
-if (pickupCoords && dropoffCoords){
-routeLine = drawRouteLine(map, routeLine, [pickupCoords.lat, pickupCoords.lng], [dropoffCoords.lat, dropoffCoords.lng], (r) => {
-if (!pickupCoords || !dropoffCoords) return;
-currentDistanceKm = r.km;
-document.getElementById('distance-value').textContent = `${r.km.toFixed(1)} km by road`;
-});
-currentDistanceKm = distanceKm(pickupCoords.lat, pickupCoords.lng, dropoffCoords.lat, dropoffCoords.lng);
-document.getElementById('distance-value').textContent = `~${currentDistanceKm.toFixed(1)} km`;
-} else {
-document.getElementById('distance-value').textContent = '—';
-currentDistanceKm = null;
-}
-}
-
-async function loadFavorites(){
-const { data } = await window.YellowRide.supabaseClient.from('favorite_locations').select('*').eq('passenger_id', currentProfile.id).order('created_at', { ascending: false });
-
-const chipsEl = document.getElementById('fav-chips');
-chipsEl.innerHTML = '';
-(data || []).forEach(loc => {
-const chip = document.createElement('button');
-chip.className = 'fav-chip';
-chip.textContent = loc.label;
-chip.addEventListener('click', () => {
-dropoffInput.value = loc.address;
-if (loc.lat && loc.lng && (loc.lat !== 0 || loc.lng !== 0)){
-selectDropoff({ lat: loc.lat, lng: loc.lng, label: loc.address });
-}
-});
-chipsEl.appendChild(chip);
-});
-
-const listEl = document.getElementById('favorites-list');
-if (!data || data.length === 0){ listEl.innerHTML = `<div class="empty-state"><i class="fa-solid fa-map-pin"></i>No saved locations yet.</div>`; return; }
-listEl.innerHTML = data.map(loc => `
-<div class="history-item">
-<div class="history-top"><span class="history-route">${escapeHtml(loc.label)}</span></div>
-<div class="history-meta">${escapeHtml(loc.address)}</div>
-</div>`).join('');
-}
-
-document.getElementById('save-fav-btn').addEventListener('click', async () => {
-const label = document.getElementById('fav-label').value.trim();
-const address = document.getElementById('fav-address').value.trim();
-if (!label || !address) return;
-const btn = document.getElementById('save-fav-btn');
-btn.disabled = true; btn.textContent = 'Saving…';
-const matches = await geocodeAddress(address);
-const coords = matches[0] || { lat: 0, lng: 0 };
-const { error } = await window.YellowRide.supabaseClient.from('favorite_locations').insert({
-passenger_id: currentProfile.id, label, address, lat: coords.lat, lng: coords.lng
-});
-btn.disabled = false; btn.textContent = 'Save Location';
-if (!error){ document.getElementById('fav-label').value = ''; document.getElementById('fav-address').value = ''; await loadFavorites(); }
-});
-
-document.getElementById('request-ride-btn').addEventListener('click', async () => {
-const btn = document.getElementById('request-ride-btn');
-const statusEl = document.getElementById('request-status');
-const dropoffTyped = dropoffInput.value.trim();
-
-if (!pickupCoords || !pickupAddressText){
-statusEl.style.color = 'var(--rust)';
-statusEl.textContent = "We couldn't detect your pickup location yet. Tap the refresh icon to try again.";
-return;
-}
-if (!dropoffTyped){
-statusEl.style.color = 'var(--rust)';
-statusEl.textContent = 'Enter a drop-off location.';
-return;
-}
-
-btn.disabled = true; btn.textContent = 'Requesting…';
-hidePinBanner();
-
-// Freeform fallback: if the passenger typed a dropoff without picking a
-// suggestion (destination not in our data), geocode it best-effort on
-// submit. If that also finds nothing, still submit with the typed text
-// and null coordinates — the driver still sees the address in plain text.
-if (!dropoffCoords){
-const matches = await geocodeAddress(dropoffTyped, pickupCoords);
-if (matches.length > 0){
-// Show exactly where we think they mean and let them confirm or drag the pin
-selectDropoff(matches[0]);
-dropoffInput.value = matches[0].label;
-statusEl.style.color = 'var(--green)';
-statusEl.textContent = `We placed your drop-off at "${matches[0].label}". Drag the green pin if it's wrong, then tap Request Ride again.`;
-btn.disabled = false; btn.textContent = 'Request Ride';
-return;
-}
-// Nothing found: let the passenger drop the green pin where they are going
-placeDropoffPin();
-statusEl.style.color = 'var(--rust)';
-statusEl.textContent = "We couldn't find that place. Drag the green pin to your destination, tap Done, then tap Request Ride.";
-btn.disabled = false; btn.textContent = 'Request Ride';
-return;
-}
-
-// The server checks the rules (one active ride at a time, passengers only) and creates the ride.
-const { data, error } = await window.YellowRide.supabaseClient.rpc('request_ride', {
-p_pickup_address: pickupAddressText, p_pickup_lat: pickupCoords.lat, p_pickup_lng: pickupCoords.lng,
-p_dropoff_address: dropoffTyped,
-p_dropoff_lat: dropoffCoords ? dropoffCoords.lat: null,
-p_dropoff_lng: dropoffCoords ? dropoffCoords.lng: null,
-p_distance_km: currentDistanceKm
-});
-
-btn.disabled = false; btn.textContent = 'Request Ride';
-
-if (error){ statusEl.style.color = 'var(--rust)'; statusEl.textContent = error.message; return; }
-
-activeRideId = data.id;
-showActiveRide(data);
-subscribeToActiveRide(data.id);
-});
-
-function showActiveRide(ride){
-document.getElementById('request-form-block').style.display = 'none';
-document.getElementById('active-ride-block').style.display = 'block';
-updateRideStatusUI(ride);
-}
-
-function updateRideStatusUI(ride){
-const badge = document.getElementById('ride-status-badge');
-const text = document.getElementById('ride-status-text');
-const driverBlock = document.getElementById('driver-code-block');
-const actionsBlock = document.getElementById('driver-actions-block');
-
-const statusLabels = {
-requested: ['Requested', 'Looking for a nearby driver…'],
-accepted: ['Accepted', 'Your driver is on the way. Agree your fare directly with them.'],
-driver_arriving: ['Arriving', 'Your driver is nearly here.'],
-in_progress: ['In progress', 'Trip in progress. Enjoy the ride!'],
-completed: ['Completed', 'Trip complete. Thanks for riding with YellowGo Ride.'],
-cancelled: ['Cancelled', 'This ride was cancelled.'],
-no_driver_found: ['No driver found', 'No drivers were available. Please try again.']
-};
-const [label, desc] = statusLabels[ride.status] || ['Unknown', ''];
-badge.textContent = label;
-text.textContent = desc;
-
-if (ride.status === 'completed'){
-badge.classList.remove('pulsing');
-setTimeout(() => { window.location.href = `rate-trip.html?ride=${ride.id}`; }, 1200);
-return;
-}
-if (ride.status === 'cancelled' || ride.status === 'no_driver_found'){
-badge.classList.remove('pulsing');
-setTimeout(resetToRequestForm, 2500);
-}
-
-if (ride.driver_id){
-driverBlock.style.display = 'block';
-actionsBlock.style.display = 'flex';
-loadDriverInfo(ride.driver_id);
-}
-}
-
-async function loadDriverInfo(driverId){
-const { data, error } = await window.YellowRide.supabaseClient
-.from('drivers').select('driver_code, vehicle_plate_number, profiles(full_name, phone_number)').eq('id', driverId).single();
-if (error || !data) return;
-
-document.getElementById('driver-code-value').textContent = data.driver_code || '—';
-document.getElementById('driver-name-value').textContent = data.profiles?.full_name || 'Driver';
-const sosBtn = document.getElementById('sos-btn');
-sosBtn.style.display = 'flex';
-sosBtn.onclick = () => openSos(data.profiles?.full_name || 'Driver', data.driver_code, data.vehicle_plate_number);
-
-const driverPhone = data.profiles?.phone_number;
-const callBtn = document.getElementById('call-driver-btn');
-const messageBtn = document.getElementById('message-driver-btn');
-if (driverPhone){
-callBtn.onclick = () => { window.location.href = `tel:${driverPhone}`; };
-messageBtn.onclick = () => { window.location.href = `sms:${driverPhone}`; };
-} else {
-callBtn.onclick = () => alert("This driver's phone number isn't available.");
-messageBtn.onclick = () => alert("This driver's phone number isn't available.");
-}
-
-if (driverLocationUnsubscribe) driverLocationUnsubscribe();
-driverLocationUnsubscribe = window.YellowRide.subscribeToDriverLocation(driverId, (lat, lng) => {
-if (driverMarker) driverMarker.setLatLng([lat, lng]);
-else driverMarker = L.marker([lat, lng], { icon: YR_ICONS.driver }).addTo(map);
-map.panTo([lat, lng]);
-});
-}
-
-function subscribeToActiveRide(rideId){
-if (rideUnsubscribe) rideUnsubscribe();
-rideUnsubscribe = window.YellowRide.subscribeToRide(rideId, (updatedRide) => updateRideStatusUI(updatedRide));
-
-if (rideStatusPollInterval) clearInterval(rideStatusPollInterval);
-rideStatusPollInterval = setInterval(async () => {
-if (!activeRideId) { clearInterval(rideStatusPollInterval); return; }
-const { data } = await window.YellowRide.supabaseClient.from('rides').select('*').eq('id', rideId).single();
-if (data) updateRideStatusUI(data);
-}, 6000);
-}
-
-// ============ CANCEL MODAL ============
-let selectedCancelReason = null;
-document.getElementById('cancel-ride-btn').addEventListener('click', () => {
-selectedCancelReason = null;
-document.querySelectorAll('#cancel-reason-options .reason-option').forEach(o => o.classList.remove('selected'));
-document.getElementById('cancel-modal-confirm').disabled = true;
-document.getElementById('active-ride-block').style.display = 'none';
-document.getElementById('cancel-modal').style.display = 'block';
-});
-document.querySelectorAll('#cancel-reason-options .reason-option').forEach(opt => {
-opt.addEventListener('click', () => {
-document.querySelectorAll('#cancel-reason-options .reason-option').forEach(o => o.classList.remove('selected'));
-opt.classList.add('selected');
-selectedCancelReason = opt.querySelector('input').value;
-document.getElementById('cancel-modal-confirm').disabled = false;
-});
-});
-document.getElementById('cancel-modal-dismiss').addEventListener('click', () => {
-document.getElementById('cancel-modal').style.display = 'none';
-document.getElementById('active-ride-block').style.display = 'block';
-});
-document.getElementById('cancel-modal-confirm').addEventListener('click', async () => {
-if (!activeRideId || !selectedCancelReason) return;
-const { error: cancelError } = await window.YellowRide.supabaseClient.rpc('cancel_ride', { p_ride_id: activeRideId, p_reason: selectedCancelReason });
-document.getElementById('cancel-modal').style.display = 'none';
-if (cancelError){
-// e.g. a driver accepted just now, so it can no longer be cancelled here
-alert(cancelError.message);
-document.getElementById('active-ride-block').style.display = 'block';
-return;
-}
-resetToRequestForm();
-});
-
-function resetToRequestForm(){
-document.getElementById('cancel-modal').style.display = 'none';
-document.getElementById('request-form-block').style.display = 'block';
-document.getElementById('active-ride-block').style.display = 'none';
-document.getElementById('driver-code-block').style.display = 'none';
-document.getElementById('driver-actions-block').style.display = 'none';
-const _sos = document.getElementById('sos-btn'); if (_sos) _sos.style.display = 'none';
-dropoffInput.value = '';
-document.getElementById('distance-value').textContent = '—';
-dropoffCoords = null; currentDistanceKm = null;
-if (dropoffMarker){ map.removeLayer(dropoffMarker); dropoffMarker = null; }
-if (driverMarker){ map.removeLayer(driverMarker); driverMarker = null; }
-if (routeLine){ map.removeLayer(routeLine); routeLine = null; }
-activeRideId = null;
-if (rideUnsubscribe) rideUnsubscribe();
-if (rideStatusPollInterval){ clearInterval(rideStatusPollInterval); rideStatusPollInterval = null; }
-if (driverLocationUnsubscribe) driverLocationUnsubscribe();
-detectPickupLocation(); // refresh pickup for the next ride
-loadRideHistory();
-}
-
-async function checkForActiveRide(){
-const { data } = await window.YellowRide.supabaseClient.from('rides').select('*')
-.eq('passenger_id', currentProfile.id).in('status', ['requested', 'accepted', 'driver_arriving', 'in_progress']).order('requested_at', { ascending: false }).limit(1);
-if (data && data.length > 0){
-activeRideId = data[0].id;
-showActiveRide(data[0]);
-subscribeToActiveRide(data[0].id);
-}
-}
-
-async function loadRideHistory(){
-const { data } = await window.YellowRide.supabaseClient.from('rides').select('*')
-.eq('passenger_id', currentProfile.id).in('status', ['completed', 'cancelled']).order('requested_at', { ascending: false }).limit(20);
-
-const listEl = document.getElementById('history-list');
-if (!data || data.length === 0){ listEl.innerHTML = `<div class="empty-state"><i class="fa-solid fa-clock-rotate-left"></i>No past rides yet.</div>`; return; }
-
-listEl.innerHTML = data.map(ride => `
-<div class="history-item">
-<div class="history-top"><span class="history-route">${escapeHtml(ride.pickup_address)} → ${escapeHtml(ride.dropoff_address)}</span></div>
-<div class="history-meta">${new Date(ride.requested_at).toLocaleDateString()} · ${ride.status.replace(/_/g, ' ')}
-${ride.status === 'completed' ? ` · <a href="rate-trip.html?ride=${ride.id}" style="color:var(--green);">Rate / report</a>`: ''}
-</div>
-</div>`).join('');
-}
-
-// ============ NOTIFICATIONS ============
-// Requires a `notifications` table: id, user_id, title, body, is_read, created_at, link_url (optional)
-async function loadNotifications(){
-const { data } = await window.YellowRide.supabaseClient
-.from('notifications').select('*').eq('user_id', currentProfile.id)
-.order('created_at', { ascending: false }).limit(30);
-renderNotifications(data || []);
-}
-
-function renderNotifications(items){
-const listEl = document.getElementById('notif-list');
-const badge = document.getElementById('notif-badge');
-const unreadCount = items.filter(n => !n.is_read).length;
-if (unreadCount > 0){
-badge.textContent = unreadCount > 9 ? '9+': String(unreadCount);
-badge.style.display = 'flex';
-} else {
-badge.style.display = 'none';
-}
-
-if (items.length === 0){
-listEl.innerHTML = `<div class="empty-state" style="padding:24px 10px;"><i class="fa-solid fa-bell-slash"></i>No notifications yet.</div>`;
-return;
-}
-listEl.innerHTML = items.map(n => `
-<div class="notif-item ${n.is_read ? '': 'unread'}">
-<div class="notif-title">${escapeHtml(n.title)}</div>
-<div class="notif-body">${escapeHtml(n.body || '')}</div>
-<div class="notif-time">${new Date(n.created_at).toLocaleString()}</div>
-</div>`).join('');
-}
-
-// ============ NOTIFICATION SOUND ============
-// Uses the Web Audio API to generate a short two-tone chime — no external
-// sound file needed. Browsers block audio before any user interaction, so
-// the AudioContext is created lazily on the passenger's first tap anywhere
-// on the page, then reused for every notification after that.
-let audioCtx = null;
-function initAudioContext(){
-if (!audioCtx){
-try{ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
-catch(err){ console.warn('Web Audio not available:', err); }
-}
-}
-document.addEventListener('click', initAudioContext, { once: true });
-
-function playNotificationSound(){
-if (!audioCtx) return; // no user interaction yet — browser would block it anyway
-const now = audioCtx.currentTime;
-[880, 1175].forEach((freq, i) => {
-const osc = audioCtx.createOscillator();
-const gain = audioCtx.createGain();
-osc.type = 'sine';
-osc.frequency.value = freq;
-const start = now + i * 0.12;
-gain.gain.setValueAtTime(0, start);
-gain.gain.linearRampToValueAtTime(0.18, start + 0.02);
-gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.25);
-osc.connect(gain).connect(audioCtx.destination);
-osc.start(start);
-osc.stop(start + 0.26);
-});
-}
-
-function subscribeToNotifications(){
-if (notifChannel) notifChannel.unsubscribe();
-notifChannel = window.YellowRide.supabaseClient.channel('passenger-notifications')
-.on('postgres_changes', {
-event: 'INSERT', schema: 'public', table: 'notifications',
-filter: `user_id=eq.${currentProfile.id}`
-}, () => {
-playNotificationSound();
-loadNotifications();
-})
-.subscribe();
-}
-
-document.getElementById('notif-btn').addEventListener('click', async (e) => {
-e.stopPropagation();
-const dropdown = document.getElementById('notif-dropdown');
-const opening = !dropdown.classList.contains('show');
-dropdown.classList.toggle('show');
-
-if (opening){
-// Mark all as read when opened
-await window.YellowRide.supabaseClient.from('notifications')
-.update({ is_read: true }).eq('user_id', currentProfile.id).eq('is_read', false);
-document.getElementById('notif-badge').style.display = 'none';
-loadNotifications();
-}
-});
-document.addEventListener('click', (e) => {
-const dropdown = document.getElementById('notif-dropdown');
-if (!dropdown.contains(e.target) && e.target.id !== 'notif-btn'){
-dropdown.classList.remove('show');
-}
-});
-
-document.getElementById('avatar-btn').addEventListener('click', () => {
-if (confirm('Log out of YellowGo Ride?')){
-window.YellowRide.logoutUser().then(() => window.location.href = 'login.html');
-}
-});
-</script>
+  <div class="topnav">
+    <div class="brand"><span class="dot"></span>YellowRide <span class="driver-code-chip" id="driver-code-chip">—</span></div>
+    <div class="availability-toggle">
+      <span class="availability-label" id="availability-label">OFFLINE</span>
+      <button class="toggle-switch" id="availability-switch" aria-label="Toggle online status"><span class="knob"></span></button>
+    </div>
+    <div class="nav-actions">
+      <button class="icon-btn" id="mute-btn" title="Mute ride request sound"><i class="fa-solid fa-volume-high" id="mute-icon"></i></button>
+      <button class="icon-btn" id="notif-btn"><i class="fa-solid fa-bell"></i><span class="badge" id="notif-badge" style="display:none;"></span></button>
+      <button class="avatar-btn" id="avatar-btn">--</button>
+    </div>
+  </div>
+
+  <div class="banner warn" id="verify-banner">
+    <i class="fa-solid fa-circle-exclamation"></i>
+    <span>Your account isn't verified yet. <a id="upload-docs-link">Upload your Ghana Card and selfie</a> to get approved.</span>
+  </div>
+  <div class="banner info" id="fee-banner">
+    <i class="fa-solid fa-money-bill-wave"></i>
+    <span>You haven't paid today's fee yet. <a id="go-to-fee-link">Pay now</a> to go online.</span>
+  </div>
+
+  <div class="top-tabs">
+    <div class="top-tab active" data-view="rides">Rides</div>
+    <div class="top-tab" id="fee-tab" data-view="fee" style="display:none;">Daily Fee</div>
+  </div>
+
+  <!-- ============ RIDES VIEW ============ -->
+  <div class="view active" id="view-rides">
+    <div class="layout">
+      <div class="main-area">
+        <div class="stats-row">
+          <div class="stat-card"><div class="stat-label">TOTAL TRIPS</div><div class="stat-value" id="stat-trips">0</div></div>
+          <div class="stat-card"><div class="stat-label">RATING</div><div class="stat-value" id="stat-rating">—</div></div>
+          <div class="stat-card"><div class="stat-label">STATUS</div><div class="stat-value" id="stat-fee-status">—</div></div>
+        </div>
+
+        <div id="dashboard-body">
+          <div class="idle-state" id="idle-state">
+            <i class="fa-solid fa-power-off"></i>
+            <p>You're offline. Go online to start receiving ride requests.</p>
+          </div>
+        </div>
+
+        <!-- Cancel options: shown here, in place of the trip card, so the map can never cover them -->
+        <div class="cancel-inline" id="cancel-modal" style="display:none;">
+          <h3>Why are you cancelling?</h3>
+          <div id="cancel-reason-options">
+            <label class="reason-option"><input type="radio" name="cancel-reason" value="could_not_agree_price" style="display:none;" /> Couldn't agree on a price</label>
+            <label class="reason-option"><input type="radio" name="cancel-reason" value="passenger_unavailable" style="display:none;" /> Passenger not available</label>
+            <label class="reason-option"><input type="radio" name="cancel-reason" value="other" style="display:none;" /> Other</label>
+          </div>
+          <div class="modal-actions">
+            <button class="modal-cancel-dismiss" id="cancel-modal-dismiss">Never mind</button>
+            <button class="modal-cancel-confirm" id="cancel-modal-confirm" disabled>Cancel Trip</button>
+          </div>
+        </div>
+
+        <div id="driver-map"></div>
+      </div>
+
+      <div class="side-area">
+        <div class="rating-summary">
+          <span class="rating-stars" id="rating-stars">☆☆☆☆☆</span>
+          <span class="rating-value" id="rating-value-text">0.0</span>
+        </div>
+        <h2 class="section-title">Recent Trips</h2>
+        <p class="section-sub">Your completed rides.</p>
+        <div id="history-list"><div class="empty-state"><i class="fa-solid fa-clock-rotate-left"></i>Loading trips…</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ DAILY FEE VIEW ============ -->
+  <div class="view" id="view-fee">
+    <h1 class="section-title" style="font-size:22px;">Daily Fee</h1>
+    <p class="section-sub">Pay your daily fee with Mobile Money to go online. Approval is automatic once the payment goes through.</p>
+
+    <div class="fee-status-card none" id="fee-status-card">
+      <div class="fee-status-icon"><i class="fa-solid fa-circle-question"></i></div>
+      <div class="fee-status-title" id="fee-status-title">Checking status…</div>
+      <div class="fee-status-sub" id="fee-status-sub">&nbsp;</div>
+    </div>
+
+    <div class="fee-instructions">
+      Choose your network and Mobile Money number, tap <strong>Pay</strong>, then approve the
+      prompt that appears on your phone. You have about 3 minutes to approve it.
+    </div>
+
+    <div class="field">
+      <label for="fee-network">Mobile Money network</label>
+      <select id="fee-network">
+        <option value="mtn">MTN MoMo</option>
+        <option value="vod">Telecel Cash</option>
+        <option value="atl">AirtelTigo Money</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="fee-phone">Mobile Money number</label>
+      <input type="tel" id="fee-phone" inputmode="numeric" placeholder="e.g. 0244123456" />
+    </div>
+    <div class="field">
+      <label for="fee-amount">Amount (GH₵)</label>
+      <input type="number" id="fee-amount" step="0.01" readonly />
+    </div>
+    <button class="btn-primary" id="submit-fee-btn">Pay with Mobile Money</button>
+    <div id="fee-submit-status" style="font-size:13px; margin-top:10px;"></div>
+
+    <h2 class="section-title" style="margin-top:32px;">Payment History</h2>
+    <div id="fee-history-list"><div class="empty-state"><i class="fa-solid fa-receipt"></i>Loading…</div></div>
+  </div>
+
+  <!-- ============ CANCEL TRIP MODAL ============ -->
+  <!-- Ride request alert sound — separate file from the passenger app's sound.
+       Loops until the driver accepts or declines the request. -->
+  <audio id="ride-request-sound" src="driver-ride-alert.mp3" loop preload="auto"></audio>
+  <!-- If a request is still unanswered after 15 seconds, the louder "peal" takes over -->
+  <audio id="ride-request-sound-urgent" src="driver-ride-alert-urgent.mp3" loop preload="auto"></audio>
+
+  <script src="supabase-config.js"></script>
+  <script src="maps-utils.js"></script>
+  <script>
+    let currentProfile = null;
+    let driverRecord = null;
+    let isOnline = false;
+    let isClearedToday = false;
+    let dailyFeeEnabled = true; // updated from platform_settings on load
+    let activeRideId = null;
+    let incomingRideId = null;
+    let rideChannelUnsubscribe = null;
+    let locationWatchId = null;
+    let map = null, selfMarker = null, pickupMarker = null, dropoffMarker = null;
+    let driverRouteLine = null;
+    let routeInfoEl = null, routeLabel = 'To passenger';
+
+    let lastSentAt = 0, lastSentPos = null;
+    function distanceMeters(a, b){
+      const R = 6371000, toRad = d => d * Math.PI / 180;
+      const dLat = toRad(b[0] - a[0]), dLng = toRad(b[1] - a[1]);
+      const x = Math.sin(dLat/2)**2 + Math.cos(toRad(a[0])) * Math.cos(toRad(b[0])) * Math.sin(dLng/2)**2;
+      return 2 * R * Math.asin(Math.sqrt(x));
+    }
+    function showRouteInfo(r){
+      if(!routeInfoEl || !r) return;
+      routeInfoEl.style.display = 'block';
+      routeInfoEl.textContent = `${routeLabel}: ${r.km.toFixed(1)} km · ${r.minutes} min`;
+    }
+    function redrawRoute(from){
+      if(!activeRideTarget) return;
+      // { fit:false } -> do not re-zoom on every GPS update, so the driver can look around freely
+      driverRouteLine = drawRouteLine(map, driverRouteLine, from, [activeRideTarget.lat, activeRideTarget.lng], showRouteInfo, { fit:false });
+    }
+    // Zoom so the driver, the passenger and the destination are all visible at once
+    function fitTripView(){
+      const pts = [];
+      if(selfMarker) pts.push(selfMarker.getLatLng());
+      if(pickupMarker) pts.push(pickupMarker.getLatLng());
+      if(dropoffMarker) pts.push(dropoffMarker.getLatLng());
+      if(pts.length >= 2) map.fitBounds(L.latLngBounds(pts), { padding:[50,50], maxZoom:17 });
+      else if(pts.length === 1) map.setView(pts[0], 16);
+    }
+    function placeTripMarkers(ride, showPickup){
+      if(pickupMarker){ map.removeLayer(pickupMarker); pickupMarker = null; }
+      if(dropoffMarker){ map.removeLayer(dropoffMarker); dropoffMarker = null; }
+      if(showPickup && ride.pickup_lat){
+        pickupMarker = L.marker([ride.pickup_lat, ride.pickup_lng], { icon: YR_ICONS.pickup }).addTo(map)
+          .bindTooltip('Passenger', { permanent:true, direction:'top', offset:[0,-16], className:'yr-tip' });
+      }
+      if(ride.dropoff_lat){
+        dropoffMarker = L.marker([ride.dropoff_lat, ride.dropoff_lng], { icon: YR_ICONS.dropoff }).addTo(map)
+          .bindTooltip('Destination', { permanent:true, direction:'top', offset:[0,-16], className:'yr-tip' });
+      }
+    }
+    // Before accepting: show where the passenger is and where they want to go
+    function previewRequestOnMap(ride){
+      placeTripMarkers(ride, true);
+      routeLabel = 'To passenger';
+      activeRideTarget = ride.pickup_lat ? { lat: ride.pickup_lat, lng: ride.pickup_lng } : null;
+      if(selfMarker){ const pos = selfMarker.getLatLng(); redrawRoute([pos.lat, pos.lng]); }
+      fitTripView();
+    }
+    let activeRideTarget = null; // { lat, lng } — where the colored line currently points: pickup, then dropoff once in progress
+
+    (async function init(){
+      currentProfile = await window.YellowRide.requireRole('driver');
+      if(!currentProfile) return;
+
+      document.getElementById('avatar-btn').textContent = getInitials(currentProfile.full_name);
+      map = createMap('driver-map');   // the same Geoapify map the passenger uses (from maps-utils.js)
+
+      // Small box on the map: distance and time to the passenger / destination
+      const RouteInfo = L.Control.extend({ options:{ position:'topright' }, onAdd(){
+        const d = L.DomUtil.create('div', 'yr-route-info'); d.style.display = 'none'; routeInfoEl = d; return d; } });
+      map.addControl(new RouteInfo());
+      // One tap to see the driver, the passenger and the destination together
+      const FitBtn = L.Control.extend({ options:{ position:'bottomright' }, onAdd(){
+        const b = L.DomUtil.create('button', 'yr-fit-btn'); b.type = 'button';
+        b.innerHTML = '<i class="fa-solid fa-crosshairs"></i> Show all';
+        L.DomEvent.on(b, 'click', (e) => { L.DomEvent.stopPropagation(e); fitTripView(); });
+        return b; } });
+      map.addControl(new FitBtn());
+
+      await loadDriverRecord();
+      await loadDailyFeeToggle();
+      updateFeeTabVisibility();
+      subscribeToFeeSettingChanges();
+      await refreshFeeStatus();
+      renderBanners();
+      renderStats();
+      await loadTripHistory();
+      subscribeToIncomingRequests();
+      await checkForActiveTrip();
+      await loadFeeHistory();
+    })();
+
+    // ============ FEE TAB VISIBILITY (admin-controlled) ============
+    // Shows/hides the Daily Fee tab based on the platform_settings toggle,
+    // and updates live if the admin flips it while the driver is on this page.
+    function updateFeeTabVisibility(){
+      const feeTab = document.getElementById('fee-tab');
+      feeTab.style.display = dailyFeeEnabled ? '' : 'none';
+      // If fees just got turned off while the driver was sitting on that tab,
+      // snap them back to Rides so they're not stuck on a hidden view.
+      if(!dailyFeeEnabled && feeTab.classList.contains('active')){
+        feeTab.classList.remove('active');
+        document.getElementById('view-fee').classList.remove('active');
+        document.querySelector('.top-tab[data-view="rides"]').classList.add('active');
+        document.getElementById('view-rides').classList.add('active');
+      }
+    }
+
+    function subscribeToFeeSettingChanges(){
+      window.YellowRide.supabaseClient.channel('fee-setting-watch')
+        .on('postgres_changes', { event:'UPDATE', schema:'public', table:'platform_settings', filter:'key=eq.daily_fee_enabled' }, async (payload) => {
+          dailyFeeEnabled = payload.new?.value?.enabled !== false;
+          updateFeeTabVisibility();
+          await refreshFeeStatus();
+          renderBanners();
+        }).subscribe();
+    }
+
+    // ============ RIDE REQUEST SOUND + MUTE ============
+    let soundMuted = localStorage.getItem('yr_driver_sound_muted') === 'true';
+    updateMuteIcon();
+
+    document.getElementById('mute-btn').addEventListener('click', () => {
+      soundMuted = !soundMuted;
+      localStorage.setItem('yr_driver_sound_muted', soundMuted);
+      updateMuteIcon();
+      if(soundMuted) stopRequestSound();
+    });
+
+    function updateMuteIcon(){
+      const icon = document.getElementById('mute-icon');
+      icon.className = soundMuted ? 'fa-solid fa-volume-xmark' : 'fa-solid fa-volume-high';
+    }
+
+    let urgentTimer = null;
+    function playRequestSound(){
+      if(soundMuted) return;
+      stopRequestSound();
+      const audio = document.getElementById('ride-request-sound');
+      audio.currentTime = 0;
+      audio.play().catch(err => console.warn('Could not play ride alert sound:', err.message));
+      if(navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]);
+      // Not answered after 15 seconds? Switch to the louder, more urgent peal.
+      urgentTimer = setTimeout(() => {
+        if(soundMuted) return;
+        audio.pause(); audio.currentTime = 0;
+        const urgent = document.getElementById('ride-request-sound-urgent');
+        urgent.currentTime = 0;
+        urgent.play().catch(err => console.warn('Could not play urgent alert sound:', err.message));
+        if(navigator.vibrate) navigator.vibrate([600, 150, 600, 150, 600]);
+      }, 15000);
+    }
+    function stopRequestSound(){
+      if(urgentTimer){ clearTimeout(urgentTimer); urgentTimer = null; }
+      ['ride-request-sound', 'ride-request-sound-urgent'].forEach(id => {
+        const a = document.getElementById(id);
+        if(a){ a.pause(); a.currentTime = 0; }
+      });
+    }
+
+    function getInitials(name){ if(!name) return '--'; return name.split(' ').map(n=>n[0]).slice(0,2).join('').toUpperCase(); }
+    function escapeHtml(str){ const div = document.createElement('div'); div.textContent = str || ''; return div.innerHTML; }
+
+    document.querySelectorAll('.top-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.top-tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('view-' + tab.dataset.view).classList.add('active');
+      });
+    });
+    document.getElementById('go-to-fee-link').addEventListener('click', () => document.querySelector('[data-view="fee"]').click());
+    document.getElementById('upload-docs-link').addEventListener('click', () => window.location.href = 'driver-documents.html');
+
+    async function loadDriverRecord(){
+      const { data } = await window.YellowRide.supabaseClient.from('drivers').select('*').eq('id', currentProfile.id).single();
+      driverRecord = data;
+      isOnline = driverRecord?.availability === 'online';
+      updateToggleUI();
+      document.getElementById('driver-code-chip').textContent = driverRecord?.driver_code || '—';
+    }
+
+    // Reads the admin-controlled on/off switch for the daily fee. When it's
+    // off, drivers can go online for free — no payment or approval needed.
+    async function loadDailyFeeToggle(){
+      const { data } = await window.YellowRide.supabaseClient
+        .from('platform_settings').select('value').eq('key', 'daily_fee_enabled').maybeSingle();
+      // Defaults to true (fee required) if the setting row doesn't exist yet,
+      // so nothing changes for anyone until you've actually run the setup SQL.
+      dailyFeeEnabled = data?.value?.enabled !== false;
+    }
+
+    async function refreshFeeStatus(){
+      if(!dailyFeeEnabled){
+        isClearedToday = true; // treat every driver as cleared while fees are off
+        renderFeeStatusCard('free', true);
+        updateToggleUI();
+        return;
+      }
+      const { isClearedToday: cleared, status } = await window.YellowRide.getFeeStatusToday(currentProfile.id);
+      isClearedToday = cleared;
+      renderFeeStatusCard(status, cleared);
+      updateToggleUI();
+    }
+
+    function renderFeeStatusCard(status, cleared){
+      const card = document.getElementById('fee-status-card');
+      const title = document.getElementById('fee-status-title');
+      const sub = document.getElementById('fee-status-sub');
+      const icon = card.querySelector('.fee-status-icon i');
+
+      if(status === 'free'){
+        card.className = 'fee-status-card cleared';
+        icon.className = 'fa-solid fa-gift';
+        title.textContent = "It's free to go online right now!";
+        sub.textContent = "We've temporarily switched off the daily fee while we grow. Go online any time, no payment needed.";
+      } else if(cleared){
+        card.className = 'fee-status-card cleared';
+        icon.className = 'fa-solid fa-circle-check';
+        title.textContent = "You're cleared for today";
+        sub.textContent = 'You can go online and accept rides.';
+      } else if(status === 'pending'){
+        card.className = 'fee-status-card pending';
+        icon.className = 'fa-solid fa-hourglass-half';
+        title.textContent = 'Waiting for your payment';
+        sub.textContent = "Approve the Mobile Money prompt on your phone. You'll be cleared automatically as soon as the payment goes through — no admin approval needed. Not received after 3 minutes? Tap Pay again.";
+      } else if(status === 'rejected'){
+        card.className = 'fee-status-card none';
+        icon.className = 'fa-solid fa-circle-xmark';
+        title.textContent = 'Payment did not go through';
+        sub.textContent = 'Check your Mobile Money number and network, then tap Pay to try again.';
+      } else {
+        card.className = 'fee-status-card none';
+        icon.className = 'fa-solid fa-circle-question';
+        title.textContent = "You haven't paid today's fee";
+        sub.textContent = 'Pay below with Mobile Money to go online.';
+      }
+
+      document.getElementById('stat-fee-status').textContent =
+        status === 'free' ? 'Free' : (cleared ? 'Paid' : (status === 'pending' ? 'Pending' : 'Unpaid'));
+      document.getElementById('stat-fee-status').className = 'stat-value ' + (cleared ? 'green' : 'rust');
+    }
+
+    function renderBanners(){
+      document.getElementById('verify-banner').classList.toggle('show', driverRecord?.verification_status !== 'verified');
+      // Fee reminder banner only makes sense while the fee is actually turned on
+      document.getElementById('fee-banner').classList.toggle('show',
+        dailyFeeEnabled && driverRecord?.verification_status === 'verified' && !isClearedToday);
+    }
+
+    function renderStats(){
+      if(!driverRecord) return;
+      document.getElementById('stat-trips').textContent = driverRecord.total_trips || 0;
+      document.getElementById('stat-rating').textContent = driverRecord.rating_avg ? driverRecord.rating_avg.toFixed(1) : '—';
+      const stars = Math.round(driverRecord.rating_avg || 0);
+      document.getElementById('rating-stars').textContent = '★'.repeat(stars) + '☆'.repeat(5 - stars);
+      document.getElementById('rating-value-text').textContent = (driverRecord.rating_avg || 0).toFixed(1);
+    }
+
+    document.getElementById('availability-switch').addEventListener('click', async () => {
+      if(driverRecord?.verification_status !== 'verified'){
+        alert('Your account must be verified before you can go online.');
+        return;
+      }
+      if(!isClearedToday && !isOnline){
+        alert("You haven't paid today's fee yet. Go to the Daily Fee tab to submit payment.");
+        return;
+      }
+      const targetState = !isOnline;
+      updateToggleUI(true);
+
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Request timed out — check your connection and try again.')), 8000)
+      );
+      const updatePromise = window.YellowRide.supabaseClient
+        .rpc('set_availability', { p_online: targetState });
+
+      try {
+        const { error } = await Promise.race([updatePromise, timeoutPromise]);
+        if(error) throw error;
+        isOnline = targetState;
+        updateToggleUI();
+        if(isOnline) startLocationSharing(); else stopLocationSharing();
+        renderIdleOrRequest();
+      } catch(err){
+        updateToggleUI();
+        alert('Could not update your status: ' + err.message);
+      }
+    });
+
+    function updateToggleUI(pending){
+      const sw = document.getElementById('availability-switch');
+      const label = document.getElementById('availability-label');
+      if(pending){
+        label.textContent = 'UPDATING…';
+        return;
+      }
+      sw.classList.toggle('online', isOnline);
+      sw.classList.toggle('locked', driverRecord?.verification_status !== 'verified' || !isClearedToday);
+      label.textContent = isOnline ? 'ONLINE' : 'OFFLINE';
+    }
+
+    // ============ LOCATION SHARING (GPS accuracy fix applied) ============
+    // Changes from the previous version:
+    //   - maximumAge: 0   -> forces a fresh GPS fix every update instead of
+    //                        allowing a cached fix up to 10s old
+    //   - timeout: 15000  -> avoids the watch silently hanging if a fix takes too long
+    //   - accuracy filter -> skips any GPS reading worse than 60m, so a bad
+    //                        fix (common indoors / dense areas) never gets
+    //                        written to the database or shown on the map
+    function startLocationSharing(){
+      if(!navigator.geolocation) return;
+      locationWatchId = navigator.geolocation.watchPosition((pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+
+        // Skip GPS fixes that are too imprecise to be useful (bad signal / indoors)
+        if (accuracy && accuracy > 60) {
+          console.warn('Skipping low-accuracy fix:', accuracy, 'm');
+          return;
+        }
+
+        // Save the position to the server only every 8 seconds (or sooner after moving 25 m).
+        // The map on this phone still moves smoothly on every GPS fix. This keeps the database
+        // quiet, and still refreshes the position well inside the 5-minute window drivers need.
+        const nowMs = Date.now();
+        const movedM = lastSentPos ? distanceMeters(lastSentPos, [latitude, longitude]) : Infinity;
+        if(!lastSentPos || nowMs - lastSentAt >= 8000 || (movedM >= 25 && nowMs - lastSentAt >= 3000)){
+          lastSentAt = nowMs; lastSentPos = [latitude, longitude];
+          window.YellowRide.updateDriverLocation(currentProfile.id, latitude, longitude);
+        }
+        if(selfMarker) selfMarker.setLatLng([latitude, longitude]);
+        else {
+          selfMarker = L.marker([latitude, longitude], { icon: YR_ICONS.driver }).addTo(map)
+            .bindTooltip('You', { permanent:true, direction:'top', offset:[0,-16], className:'yr-tip' });
+          if(pickupMarker || dropoffMarker) fitTripView(); else map.setView([latitude, longitude], 15);
+        }
+
+        // Redraw the route line from the driver's current position to
+        // wherever they're currently headed (pickup, then dropoff once the
+        // trip is in progress) — so it stays accurate as the driver moves,
+        // instead of a single static line drawn once.
+        if(activeRideTarget) redrawRoute([latitude, longitude]);
+      }, (err) => console.warn(err.message), { enableHighAccuracy:true, maximumAge:0, timeout:15000 });
+    }
+    function stopLocationSharing(){ lastSentAt = 0; lastSentPos = null; if(locationWatchId !== null){ navigator.geolocation.clearWatch(locationWatchId); locationWatchId = null; } }
+
+    function subscribeToIncomingRequests(){
+      window.YellowRide.supabaseClient.channel('incoming-rides')
+        .on('postgres_changes', { event:'INSERT', schema:'public', table:'rides', filter:'status=eq.requested' }, (payload) => {
+          if(isOnline && !activeRideId && !incomingRideId) showIncomingRequest(payload.new);
+        }).subscribe();
+
+      setInterval(pollForMissedRequests, 4000);
+    }
+
+    // Take the request card away (taken by another driver, cancelled by the passenger, or expired).
+    function clearIncomingRequest(){
+      stopRequestSound();
+      incomingRideId = null;
+      renderIdleOrRequest();
+    }
+
+    async function pollForMissedRequests(){
+      if(!isOnline || activeRideId || accepting) return;
+
+      // A request is on screen: is it still open? Once another driver accepts it (or the passenger
+      // cancels, or it expires) you can no longer see it, so it comes back empty and the card goes away.
+      if(incomingRideId){
+        const { data: still } = await window.YellowRide.supabaseClient
+          .from('rides').select('id, status, driver_id').eq('id', incomingRideId).maybeSingle();
+        if(!still || still.status !== 'requested' || still.driver_id) clearIncomingRequest();
+        return;
+      }
+
+      // Only requests from the last 10 minutes are shown.
+      const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const { data } = await window.YellowRide.supabaseClient
+        .from('rides').select('*').eq('status', 'requested').is('driver_id', null).gte('requested_at', since)
+        .order('requested_at', { ascending: false }).limit(1);
+      if(data && data.length > 0){
+        showIncomingRequest(data[0]);
+      }
+    }
+
+    function showIncomingRequest(ride){
+      incomingRideId = ride.id;
+      playRequestSound();
+      document.getElementById('dashboard-body').innerHTML = `
+        <div class="request-card">
+          <div class="request-card-top"><span>New Ride Request</span><span>${new Date(ride.requested_at).toLocaleTimeString()}</span></div>
+          <div class="route-line">
+            <div class="route-point"><i class="fa-solid fa-circle-dot" style="color:var(--yellow);"></i> ${escapeHtml(ride.pickup_address)}</div>
+            <div class="route-point"><i class="fa-solid fa-location-dot" style="color:var(--green);"></i> ${escapeHtml(ride.dropoff_address)}</div>
+            ${ride.distance_km ? `<div class="route-point" style="color:var(--muted); font-size:12.5px;"><i class="fa-solid fa-ruler"></i> ~${ride.distance_km.toFixed(1)} km</div>` : ''}
+          </div>
+          <div class="request-actions">
+            <button class="btn-accept" id="accept-btn">Accept</button>
+            <button class="btn-decline" id="decline-btn">Decline</button>
+          </div>
+        </div>`;
+      document.getElementById('accept-btn').addEventListener('click', () => acceptRide(ride.id));
+      document.getElementById('decline-btn').addEventListener('click', () => { stopRequestSound(); incomingRideId = null; renderIdleOrRequest(); });
+      previewRequestOnMap(ride);
+    }
+
+    // Passenger notifications are now created by the server when the ride changes.
+
+    let accepting = false;
+    async function acceptRide(rideId){
+      if(accepting) return;          // ignore extra taps while the first one is still running
+      accepting = true;
+      const acceptBtn = document.getElementById('accept-btn');
+      if(acceptBtn){ acceptBtn.disabled = true; acceptBtn.textContent = 'Accepting…'; }
+      try { await acceptRideInner(rideId); } finally { accepting = false; }
+    }
+
+    async function acceptRideInner(rideId){
+      stopRequestSound();
+      // The server checks you are verified and online, claims the ride for you only if it is still free,
+      // sets you "on trip" and notifies the passenger.
+      const { data, error } = await window.YellowRide.supabaseClient.rpc('accept_ride', { p_ride_id: rideId });
+
+      incomingRideId = null;
+      if(error || !data){
+        // If the ride is in fact already ours (slow connection), carry on instead of showing an error.
+        const { data: mine } = await window.YellowRide.supabaseClient.from('rides').select('*')
+          .eq('driver_id', currentProfile.id).in('status', ['accepted','driver_arriving','in_progress']).limit(1);
+        if(mine && mine.length > 0){ activeRideId = mine[0].id; showActiveTrip(mine[0]); subscribeToActiveRideChanges(mine[0].id); return; }
+        alert(error?.message || 'This ride was already taken by another driver.');
+        renderIdleOrRequest();
+        return;
+      }
+
+      activeRideId = data.id;
+      showActiveTrip(data);
+      subscribeToActiveRideChanges(data.id);
+    }
+
+    async function showActiveTrip(ride){
+      const { data: passengerProfile } = await window.YellowRide.supabaseClient
+        .from('profiles').select('full_name, phone_number').eq('id', ride.passenger_id).single();
+
+      const statusLabels = { accepted:'Accepted', driver_arriving:'Arriving', in_progress:'In progress' };
+
+      document.getElementById('dashboard-body').innerHTML = `
+        <div class="active-trip-card">
+          <span class="status-badge">${statusLabels[ride.status] || ride.status}</span>
+          <div class="passenger-info">
+            <div class="passenger-avatar">${getInitials(passengerProfile?.full_name)}</div>
+            <div>
+              <div class="passenger-name">${escapeHtml(passengerProfile?.full_name || 'Client')}</div>
+              <div class="passenger-meta">${escapeHtml(passengerProfile?.phone_number || '')}</div>
+            </div>
+          </div>
+          <div class="route-line">
+            <div class="route-point"><i class="fa-solid fa-circle-dot" style="color:var(--yellow);"></i> ${escapeHtml(ride.pickup_address)}</div>
+            <div class="route-point"><i class="fa-solid fa-location-dot" style="color:var(--green);"></i> ${escapeHtml(ride.dropoff_address)}</div>
+          </div>
+          <div class="trip-actions" id="trip-actions"></div>
+          <button type="button" class="sos-btn" id="sos-btn"><i class="fa-solid fa-triangle-exclamation"></i> Emergency</button>
+        </div>`;
+      document.getElementById('sos-btn').onclick = () => openSos(currentProfile?.full_name, driverRecord?.driver_code, driverRecord?.vehicle_plate_number);
+      renderTripActionButtons(ride, passengerProfile?.phone_number);
+      showTripOnMap(ride);
+    }
+
+    function showTripOnMap(ride){
+      const inProgress = ride.status === 'in_progress';
+      // Once the passenger is on board only the destination matters; before that, show both.
+      placeTripMarkers(ride, !inProgress);
+
+      // The coloured line points to the passenger first (accepted / arriving),
+      // then to the destination once the trip is in progress.
+      if(inProgress && ride.dropoff_lat){
+        activeRideTarget = { lat: ride.dropoff_lat, lng: ride.dropoff_lng }; routeLabel = 'To destination';
+      } else if(ride.pickup_lat){
+        activeRideTarget = { lat: ride.pickup_lat, lng: ride.pickup_lng }; routeLabel = 'To passenger';
+      } else {
+        activeRideTarget = null;
+      }
+
+      // Draw straight away from the last known position instead of waiting for the next GPS update.
+      if(activeRideTarget && selfMarker){ const pos = selfMarker.getLatLng(); redrawRoute([pos.lat, pos.lng]); }
+      fitTripView();
+    }
+
+    function renderTripActionButtons(ride, passengerPhone){
+      const container = document.getElementById('trip-actions');
+      container.innerHTML = '';
+      if(ride.status === 'accepted') addAction(container, 'Mark Arriving', 'primary', () => updateRideStatus(ride.id, 'driver_arriving'));
+      else if(ride.status === 'driver_arriving') addAction(container, 'Start Trip', 'primary', () => updateRideStatus(ride.id, 'in_progress'));
+      else if(ride.status === 'in_progress') addAction(container, 'Complete Trip', 'primary', () => completeTrip(ride.id));
+
+      if(passengerPhone){
+        addAction(container, 'Call Passenger', '', () => { window.location.href = `tel:${passengerPhone}`; });
+        addAction(container, 'Message', '', () => { window.location.href = `sms:${passengerPhone}`; });
+      } else {
+        addAction(container, 'Call Passenger', '', () => alert("This passenger's phone number isn't available."));
+      }
+
+      addAction(container, 'Cancel Trip', 'danger', () => openCancelModal(ride.id));
+    }
+    function addAction(container, label, cls, handler){
+      const btn = document.createElement('button');
+      btn.textContent = label;
+      if(cls) btn.classList.add(cls);
+      btn.addEventListener('click', handler);
+      container.appendChild(btn);
+    }
+
+    async function updateRideStatus(rideId, status){
+      // The server only allows valid steps (accepted -> arriving -> in progress -> completed)
+      // and notifies the passenger.
+      const { data, error } = await window.YellowRide.supabaseClient.rpc('update_ride_status', { p_ride_id: rideId, p_status: status });
+      if(error){ alert(error.message); return; }
+      if(data) showActiveTrip(data);
+    }
+
+    async function completeTrip(rideId){
+      // The server completes the trip, puts you back online, adds to your trip count and notifies the passenger.
+      const { error: completeError } = await window.YellowRide.supabaseClient.rpc('update_ride_status', { p_ride_id: rideId, p_status: 'completed' });
+      if(completeError){ alert(completeError.message); return; }
+
+      activeRideId = null;
+      if(rideChannelUnsubscribe) rideChannelUnsubscribe();
+      await loadDriverRecord();
+      renderStats();
+      await loadTripHistory();
+      renderIdleOrRequest();
+    }
+
+    let cancelTargetRideId = null;
+    let selectedCancelReason = null;
+    function openCancelModal(rideId){
+      cancelTargetRideId = rideId;
+      selectedCancelReason = null;
+      document.querySelectorAll('#cancel-reason-options .reason-option').forEach(o => o.classList.remove('selected'));
+      document.getElementById('cancel-modal-confirm').disabled = true;
+      document.getElementById('dashboard-body').style.display = 'none';
+      document.getElementById('cancel-modal').style.display = 'block';
+    }
+    document.querySelectorAll('#cancel-reason-options .reason-option').forEach(opt => {
+      opt.addEventListener('click', () => {
+        document.querySelectorAll('#cancel-reason-options .reason-option').forEach(o => o.classList.remove('selected'));
+        opt.classList.add('selected');
+        selectedCancelReason = opt.querySelector('input').value;
+        document.getElementById('cancel-modal-confirm').disabled = false;
+      });
+    });
+    document.getElementById('cancel-modal-dismiss').addEventListener('click', () => {
+      document.getElementById('cancel-modal').style.display = 'none';
+      document.getElementById('dashboard-body').style.display = 'block';
+    });
+    document.getElementById('cancel-modal-confirm').addEventListener('click', async () => {
+      if(!cancelTargetRideId || !selectedCancelReason) return;
+      // The server cancels the ride, puts you back online and notifies the passenger.
+      const { error: cancelError } = await window.YellowRide.supabaseClient.rpc('cancel_ride', { p_ride_id: cancelTargetRideId, p_reason: selectedCancelReason });
+      if(cancelError){ alert(cancelError.message); }
+
+      document.getElementById('cancel-modal').style.display = 'none';
+      document.getElementById('dashboard-body').style.display = 'block';
+      activeRideId = null;
+      if(rideChannelUnsubscribe) rideChannelUnsubscribe();
+      renderIdleOrRequest();
+    });
+
+    function subscribeToActiveRideChanges(rideId){
+      if(rideChannelUnsubscribe) rideChannelUnsubscribe();
+      rideChannelUnsubscribe = window.YellowRide.subscribeToRide(rideId, (updatedRide) => {
+        if(updatedRide.status === 'cancelled'){ activeRideId = null; renderIdleOrRequest(); }
+        else showActiveTrip(updatedRide);
+      });
+    }
+
+    async function checkForActiveTrip(){
+      const { data } = await window.YellowRide.supabaseClient.from('rides').select('*')
+        .eq('driver_id', currentProfile.id).in('status', ['accepted','driver_arriving','in_progress']).limit(1);
+      if(data && data.length > 0){
+        activeRideId = data[0].id;
+        showActiveTrip(data[0]);
+        subscribeToActiveRideChanges(data[0].id);
+      }
+    }
+
+    function renderIdleOrRequest(){
+      if(activeRideId || incomingRideId) return;
+      if(pickupMarker){ map.removeLayer(pickupMarker); pickupMarker = null; }
+      if(dropoffMarker){ map.removeLayer(dropoffMarker); dropoffMarker = null; }
+      if(driverRouteLine){ map.removeLayer(driverRouteLine); driverRouteLine = null; }
+      activeRideTarget = null;
+      if(routeInfoEl) routeInfoEl.style.display = 'none';
+      document.getElementById('dashboard-body').innerHTML = isOnline
+        ? `<div class="idle-state"><i class="fa-solid fa-satellite-dish"></i><p>You're online. Waiting for a ride request…</p></div>`
+        : `<div class="idle-state"><i class="fa-solid fa-power-off"></i><p>You're offline. Go online to start receiving ride requests.</p></div>`;
+    }
+
+    async function loadTripHistory(){
+      const { data } = await window.YellowRide.supabaseClient.from('rides').select('*')
+        .eq('driver_id', currentProfile.id).eq('status', 'completed').order('completed_at', { ascending: false }).limit(15);
+      const listEl = document.getElementById('history-list');
+      if(!data || data.length === 0){ listEl.innerHTML = `<div class="empty-state"><i class="fa-solid fa-clock-rotate-left"></i>No completed trips yet.</div>`; return; }
+      listEl.innerHTML = data.map(ride => `
+        <div class="history-item">
+          <div class="history-top"><span class="history-route">${escapeHtml(ride.pickup_address)} → ${escapeHtml(ride.dropoff_address)}</span></div>
+          <div class="history-meta">${new Date(ride.completed_at).toLocaleDateString()}${ride.distance_km ? ' · ~' + ride.distance_km.toFixed(1) + ' km' : ''}</div>
+        </div>`).join('');
+    }
+
+    // The fee amount is set by admins in platform_settings (key: driver_daily_fee).
+    async function loadPlatformFeeSettings(){
+      const { data } = await window.YellowRide.supabaseClient.from('platform_settings').select('*').eq('key', 'driver_daily_fee').maybeSingle();
+      if(data?.value?.amount) document.getElementById('fee-amount').value = data.value.amount;
+      const phoneEl = document.getElementById('fee-phone');
+      if(phoneEl && !phoneEl.value && currentProfile?.phone_number) phoneEl.value = currentProfile.phone_number;
+    }
+    loadPlatformFeeSettings();
+
+    let feePollTimer = null;
+    function stopFeePolling(){ if(feePollTimer){ clearInterval(feePollTimer); feePollTimer = null; } }
+
+    // After the driver taps Pay, check every 4 seconds (up to 3 minutes) whether Paystack has confirmed.
+    function startFeePolling(statusEl){
+      stopFeePolling();
+      const startedAt = Date.now();
+      feePollTimer = setInterval(async () => {
+        await refreshFeeStatus();
+        if(isClearedToday){
+          stopFeePolling();
+          statusEl.style.color = 'var(--green)';
+          statusEl.textContent = 'Payment received. You can go online now!';
+          renderBanners();
+          await loadFeeHistory();
+        } else if(Date.now() - startedAt > 190000){
+          stopFeePolling();
+          statusEl.style.color = 'var(--rust)';
+          statusEl.textContent = 'We have not received the payment. If you approved it, wait a moment; otherwise tap Pay to try again.';
+          await loadFeeHistory();
+        }
+      }, 4000);
+    }
+
+    document.getElementById('submit-fee-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('submit-fee-btn');
+      const statusEl = document.getElementById('fee-submit-status');
+      const phone = document.getElementById('fee-phone').value.trim();
+      const network = document.getElementById('fee-network').value;
+
+      if(!phone){
+        statusEl.style.color = 'var(--rust)';
+        statusEl.textContent = 'Enter your Mobile Money number.';
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Sending prompt…';
+      statusEl.style.color = 'var(--muted)';
+      statusEl.textContent = '';
+
+      let result = null, errMsg = null;
+      try {
+        const { data, error } = await window.YellowRide.supabaseClient.functions.invoke('pay-daily-fee', { body: { phone, network } });
+        if(error){
+          // Try to read the friendly message the server sent back
+          if(error.context?.status === 404){ errMsg = 'Online payment is not available right now. Please try again in a few minutes.'; }
+          else { try { const body = await error.context.json(); errMsg = body?.error || error.message; } catch(_) { errMsg = error.message; } }
+        } else { result = data; }
+      } catch(e){ errMsg = e.message; }
+
+      btn.disabled = false;
+      btn.textContent = 'Pay with Mobile Money';
+
+      if(errMsg || !result){
+        statusEl.style.color = 'var(--rust)';
+        statusEl.textContent = errMsg || 'Something went wrong. Please try again.';
+        return;
+      }
+      if(result.already_paid){
+        statusEl.style.color = 'var(--green)';
+        statusEl.textContent = result.message;
+        await refreshFeeStatus(); renderBanners(); await loadFeeHistory();
+        return;
+      }
+      statusEl.style.color = 'var(--green)';
+      statusEl.textContent = result.message || 'Approve the payment prompt on your phone.';
+      await loadFeeHistory();
+      startFeePolling(statusEl);
+    });
+
+    async function loadFeeHistory(){
+      const history = await window.YellowRide.getFeePaymentHistory(currentProfile.id);
+      const listEl = document.getElementById('fee-history-list');
+      if(!history || history.length === 0){ listEl.innerHTML = `<div class="empty-state"><i class="fa-solid fa-receipt"></i>No payments submitted yet.</div>`; return; }
+      listEl.innerHTML = history.map(p => `
+        <div class="fee-history-item">
+          <span>${p.payment_date} · GH₵ ${parseFloat(p.amount).toFixed(2)} · <span style="color:var(--muted); font-family:'JetBrains Mono',monospace;">${escapeHtml((p.momo_transaction_reference || '').slice(0,12))}</span></span>
+          <span class="pill ${p.status}">${p.status}</span>
+        </div>`).join('');
+    }
+
+    document.getElementById('avatar-btn').addEventListener('click', () => {
+      if(confirm('Log out of YellowRide?')){
+        stopLocationSharing();
+        window.YellowRide.logoutUser().then(() => window.location.href = 'login.html');
+      }
+    });
+  </script>
 
 <!-- Emergency sheet -->
 <div class="sos-backdrop" id="sos-backdrop">
 <div class="sos-sheet" role="dialog" aria-modal="true" aria-labelledby="sos-title">
 <h3 id="sos-title">Emergency</h3>
-<p class="sos-note">Share these details with the police or your family. Your driver's details are shown below.</p>
+<p class="sos-note">Your details are shown below so you can give them to the police or your family.</p>
 <div class="sos-info">
 <div><span>Driver name</span><strong id="sos-name">—</strong></div>
 <div><span>Driver code</span><strong id="sos-code">—</strong></div>
@@ -1474,4 +1045,4 @@ function openSos(name, code, plate){
 })();
 </script>
 </body>
-  </html>
+</html>
