@@ -560,6 +560,27 @@ border-color: #2A2820;
 .notif-item{border-color: #2A2820;
 }
 }
+
+/* ===== Emergency button ===== */
+.sos-btn{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-top:10px; padding:12px; border:1.5px solid #C62828; background:transparent; color:#C62828; border-radius:12px; font-weight:700; font-size:.95rem; cursor:pointer; }
+.sos-backdrop{ position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:flex-end; justify-content:center; z-index:99999; }
+.sos-backdrop.open{ display:flex; }
+.sos-sheet{ background:#fff; color:#25221A; width:100%; max-width:460px; border-radius:20px 20px 0 0; padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px)); font-family:inherit; }
+.sos-sheet h3{ margin:0 0 4px; font-size:1.15rem; color:#C62828; }
+.sos-sheet p.sos-note{ margin:0 0 12px; font-size:.85rem; color:#5C5748; }
+.sos-info{ border:1px solid #E6E1D0; border-radius:12px; padding:12px 14px; margin-bottom:14px; background:#FBF9F2; }
+.sos-info div{ display:flex; justify-content:space-between; gap:10px; padding:3px 0; font-size:.95rem; }
+.sos-info span:first-child{ color:#5C5748; }
+.sos-info strong{ text-align:right; }
+.sos-call{ display:block; text-align:center; text-decoration:none; padding:14px; border-radius:12px; font-weight:700; font-size:1rem; margin-bottom:8px; background:#C62828; color:#fff; }
+.sos-call.alt{ background:#8E1B1B; }
+.sos-close{ display:block; width:100%; padding:12px; border:1px solid #E6E1D0; background:transparent; color:inherit; border-radius:12px; font-weight:600; cursor:pointer; margin-top:4px; }
+@media (prefers-color-scheme: dark){
+ .sos-sheet{ background:#1B1A16; color:#F1EDE0; }
+ .sos-info{ background:#12110E; border-color:#2A2820; }
+ .sos-info span:first-child, .sos-sheet p.sos-note{ color:#B9B3A2; }
+ .sos-close{ border-color:#2A2820; }
+}
 </style>
 </head>
 <body>
@@ -622,6 +643,8 @@ We use your current location so your driver knows exactly where to meet you.
 <div class="yr-autocomplete-dropdown" id="dropoff-dropdown"></div>
 <div class="fav-chips" id="popular-chips-dropoff"></div>
 <div class="fav-chips" id="fav-chips"></div>
+<button type="button" class="fav-chip" id="pin-dropoff-btn" style="margin-top:8px;"><i class="fa-solid fa-location-crosshairs"></i> Pin on map</button>
+<div class="pickup-hint" id="pin-dropoff-hint">Can't type it or can't find it? Tap "Pin on map", then drag the green pin (or tap the map) to where you are going.</div>
 </div>
 
 <div class="field-hint" style="font-size:11.5px; color:var(--muted); margin-top:-8px; margin-bottom:14px;">
@@ -660,6 +683,7 @@ Your Driver
 <button id="call-driver-btn"><i class="fa-solid fa-phone"></i> Call</button>
 <button id="message-driver-btn"><i class="fa-solid fa-comment"></i> Message</button>
 </div>
+<button type="button" class="sos-btn" id="sos-btn" style="display:none;"><i class="fa-solid fa-triangle-exclamation"></i> Emergency</button>
 </div>
 <button class="btn-secondary" id="cancel-ride-btn">Cancel Request</button>
 </div>
@@ -717,6 +741,10 @@ Save places you go often for faster booking.
 
 <div class="map-area">
 <div id="map-canvas"></div>
+<div id="pin-banner" style="display:none; position:absolute; left:10px; right:10px; bottom:10px; z-index:1000; background:#1B1A16; color:#fff; border-radius:12px; padding:10px 12px; align-items:center; justify-content:space-between; gap:10px; font-size:13.5px; box-shadow:0 4px 14px rgba(0,0,0,.35);">
+<span>Drag the green pin (or tap the map) to your destination.</span>
+<button type="button" id="pin-done-btn" style="border:none; background:#F5B800; color:#25221A; font-weight:700; border-radius:8px; padding:8px 14px; cursor:pointer;">Done</button>
+</div>
 </div>
 </div>
 
@@ -967,6 +995,52 @@ recalcRoute();
 if (!pickupCoords) map.setView([dropoffCoords.lat, dropoffCoords.lng], 16);
 }
 
+// ---- Pin the drop-off on the map (drag the green pin or tap the map) ----
+let pinMode = false, pinClickBound = false;
+
+function hidePinBanner(){
+pinMode = false;
+const b = document.getElementById('pin-banner');
+if (b) b.style.display = 'none';
+}
+
+async function setDropoffFromLatLng(ll, overwriteText){
+dropoffCoords = { lat: ll.lat, lng: ll.lng };
+if (dropoffMarker) dropoffMarker.setLatLng([ll.lat, ll.lng]);
+else dropoffMarker = makeDropoffMarker(ll.lat, ll.lng);
+recalcRoute();
+if (overwriteText || !dropoffInput.value.trim()){
+const address = await reverseGeocode(ll.lat, ll.lng);
+dropoffInput.value = address || `Pinned location (${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)})`;
+}
+}
+
+function placeDropoffPin(){
+if (!pinClickBound){
+pinClickBound = true;
+map.on('click', (e) => { if (pinMode) setDropoffFromLatLng(e.latlng, true); });
+}
+let ll;
+if (dropoffCoords){
+ll = { lat: dropoffCoords.lat, lng: dropoffCoords.lng };
+} else {
+// Start near the middle of the map, nudged away from the pickup pin so the two don't overlap
+const size = map.getSize();
+ll = map.containerPointToLatLng(L.point(size.x / 2 + 55, size.y / 2 - 55));
+}
+setDropoffFromLatLng(ll, false);
+pinMode = true;
+const b = document.getElementById('pin-banner');
+if (b) b.style.display = 'flex';
+document.getElementById('map-canvas').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+document.getElementById('pin-dropoff-btn').addEventListener('click', placeDropoffPin);
+document.getElementById('pin-done-btn').addEventListener('click', () => {
+hidePinBanner();
+document.getElementById('request-ride-btn').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
 // If the passenger edits the dropoff text after selecting a match, the old
 // coordinates no longer correspond to what's typed — clear them so submit
 // falls back to a fresh geocode (or freeform) instead of using a stale pin.
@@ -975,6 +1049,7 @@ dropoffCoords = null;
 currentDistanceKm = null;
 document.getElementById('distance-value').textContent = '—';
 if (dropoffMarker){ map.removeLayer(dropoffMarker); dropoffMarker = null; }
+hidePinBanner();
 });
 
 function setupAddressAutocomplete(){
@@ -1056,6 +1131,7 @@ return;
 }
 
 btn.disabled = true; btn.textContent = 'Requesting…';
+hidePinBanner();
 
 // Freeform fallback: if the passenger typed a dropoff without picking a
 // suggestion (destination not in our data), geocode it best-effort on
@@ -1072,6 +1148,12 @@ statusEl.textContent = `We placed your drop-off at "${matches[0].label}". Drag t
 btn.disabled = false; btn.textContent = 'Request Ride';
 return;
 }
+// Nothing found: let the passenger drop the green pin where they are going
+placeDropoffPin();
+statusEl.style.color = 'var(--rust)';
+statusEl.textContent = "We couldn't find that place. Drag the green pin to your destination, tap Done, then tap Request Ride.";
+btn.disabled = false; btn.textContent = 'Request Ride';
+return;
 }
 
 // The server checks the rules (one active ride at a time, passengers only) and creates the ride.
@@ -1136,11 +1218,14 @@ loadDriverInfo(ride.driver_id);
 
 async function loadDriverInfo(driverId){
 const { data, error } = await window.YellowRide.supabaseClient
-.from('drivers').select('driver_code, profiles(full_name, phone_number)').eq('id', driverId).single();
+.from('drivers').select('driver_code, vehicle_plate_number, profiles(full_name, phone_number)').eq('id', driverId).single();
 if (error || !data) return;
 
 document.getElementById('driver-code-value').textContent = data.driver_code || '—';
 document.getElementById('driver-name-value').textContent = data.profiles?.full_name || 'Driver';
+const sosBtn = document.getElementById('sos-btn');
+sosBtn.style.display = 'flex';
+sosBtn.onclick = () => openSos(data.profiles?.full_name || 'Driver', data.driver_code, data.vehicle_plate_number);
 
 const driverPhone = data.profiles?.phone_number;
 const callBtn = document.getElementById('call-driver-btn');
@@ -1213,6 +1298,7 @@ document.getElementById('request-form-block').style.display = 'block';
 document.getElementById('active-ride-block').style.display = 'none';
 document.getElementById('driver-code-block').style.display = 'none';
 document.getElementById('driver-actions-block').style.display = 'none';
+const _sos = document.getElementById('sos-btn'); if (_sos) _sos.style.display = 'none';
 dropoffInput.value = '';
 document.getElementById('distance-value').textContent = '—';
 dropoffCoords = null; currentDistanceKm = null;
@@ -1356,6 +1442,36 @@ if (confirm('Log out of YellowGo Ride?')){
 window.YellowRide.logoutUser().then(() => window.location.href = 'login.html');
 }
 });
+</script>
+
+<!-- Emergency sheet -->
+<div class="sos-backdrop" id="sos-backdrop">
+<div class="sos-sheet" role="dialog" aria-modal="true" aria-labelledby="sos-title">
+<h3 id="sos-title">Emergency</h3>
+<p class="sos-note">Share these details with the police or your family. Your driver's details are shown below.</p>
+<div class="sos-info">
+<div><span>Driver name</span><strong id="sos-name">—</strong></div>
+<div><span>Driver code</span><strong id="sos-code">—</strong></div>
+<div><span>Plate number</span><strong id="sos-plate">—</strong></div>
+</div>
+<a class="sos-call" href="tel:191">Call Police (191)</a>
+<a class="sos-call alt" href="tel:112">Call Emergency (112)</a>
+<button type="button" class="sos-close" id="sos-close">Close</button>
+</div>
+</div>
+<script>
+function openSos(name, code, plate){
+  document.getElementById('sos-name').textContent = name || '—';
+  document.getElementById('sos-code').textContent = code || '—';
+  document.getElementById('sos-plate').textContent = plate || '—';
+  document.getElementById('sos-backdrop').classList.add('open');
+}
+(function(){
+  const bd = document.getElementById('sos-backdrop');
+  const cl = document.getElementById('sos-close');
+  if (cl) cl.addEventListener('click', () => bd.classList.remove('open'));
+  if (bd) bd.addEventListener('click', e => { if (e.target === bd) bd.classList.remove('open'); });
+})();
 </script>
 </body>
   </html>
