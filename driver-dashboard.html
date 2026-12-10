@@ -300,6 +300,13 @@
     let driverRouteLine = null;
     let routeInfoEl = null, routeLabel = 'To passenger';
 
+    let lastSentAt = 0, lastSentPos = null;
+    function distanceMeters(a, b){
+      const R = 6371000, toRad = d => d * Math.PI / 180;
+      const dLat = toRad(b[0] - a[0]), dLng = toRad(b[1] - a[1]);
+      const x = Math.sin(dLat/2)**2 + Math.cos(toRad(a[0])) * Math.cos(toRad(b[0])) * Math.sin(dLng/2)**2;
+      return 2 * R * Math.asin(Math.sqrt(x));
+    }
     function showRouteInfo(r){
       if(!routeInfoEl || !r) return;
       routeInfoEl.style.display = 'block';
@@ -602,7 +609,15 @@
           return;
         }
 
-        window.YellowRide.updateDriverLocation(currentProfile.id, latitude, longitude);
+        // Save the position to the server only every 8 seconds (or sooner after moving 25 m).
+        // The map on this phone still moves smoothly on every GPS fix. This keeps the database
+        // quiet, and still refreshes the position well inside the 5-minute window drivers need.
+        const nowMs = Date.now();
+        const movedM = lastSentPos ? distanceMeters(lastSentPos, [latitude, longitude]) : Infinity;
+        if(!lastSentPos || nowMs - lastSentAt >= 8000 || (movedM >= 25 && nowMs - lastSentAt >= 3000)){
+          lastSentAt = nowMs; lastSentPos = [latitude, longitude];
+          window.YellowRide.updateDriverLocation(currentProfile.id, latitude, longitude);
+        }
         if(selfMarker) selfMarker.setLatLng([latitude, longitude]);
         else {
           selfMarker = L.marker([latitude, longitude], { icon: YR_ICONS.driver }).addTo(map)
@@ -617,7 +632,7 @@
         if(activeRideTarget) redrawRoute([latitude, longitude]);
       }, (err) => console.warn(err.message), { enableHighAccuracy:true, maximumAge:0, timeout:15000 });
     }
-    function stopLocationSharing(){ if(locationWatchId !== null){ navigator.geolocation.clearWatch(locationWatchId); locationWatchId = null; } }
+    function stopLocationSharing(){ lastSentAt = 0; lastSentPos = null; if(locationWatchId !== null){ navigator.geolocation.clearWatch(locationWatchId); locationWatchId = null; } }
 
     function subscribeToIncomingRequests(){
       window.YellowRide.supabaseClient.channel('incoming-rides')
