@@ -1,4 +1,26 @@
 // =========================================================
+// Sentry error monitoring (errors only: no session replay, no tracing)
+// The loader key below is public and safe to commit.
+// =========================================================
+(function () {
+  try {
+    window.sentryOnLoad = function () {
+      Sentry.init({
+        tracesSampleRate: 0,
+        replaysSessionSampleRate: 0,
+        replaysOnErrorSampleRate: 0,
+        sendDefaultPii: false
+      });
+    };
+    var s = document.createElement("script");
+    s.src = "https://js.sentry-cdn.com/57f729d91646a69f572e59d5e3bdd207.min.js";
+    s.crossOrigin = "anonymous";
+    s.async = true;
+    document.head.appendChild(s);
+  } catch (e) { /* monitoring must never break the app */ }
+})();
+
+// =========================================================
 // YellowRide — supabase-config.js (v2)
 // Core Supabase client + auth/session helpers
 // Load this BEFORE any page-specific script.
