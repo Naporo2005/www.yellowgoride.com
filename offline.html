@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline — YellowGo Ride</title>
+<style>
+:root{ --bg:#FBF9F2; --text:#25221A; --muted:#5C5748; --accent:#F5B800; }
+@media (prefers-color-scheme: dark){ :root{ --bg:#12110E; --text:#F1EDE0; --muted:#B9B3A2; } }
+body{ margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; text-align:center; padding:24px; box-sizing:border-box; }
+h1{ font-size:1.4rem; margin:0 0 8px; }
+p{ color:var(--muted); margin:0 0 20px; }
+button{ background:var(--accent); color:#25221A; border:none; border-radius:12px; padding:14px 26px; font-weight:700; font-size:1rem; cursor:pointer; }
+</style>
+</head>
+<body>
+<main>
+<h1>No internet connection</h1>
+<p>YellowGo Ride needs the internet to find rides. Check your connection and try again.</p>
+<button type="button" onclick="location.reload()">Try again</button>
+</main>
+</body>
+</html>
