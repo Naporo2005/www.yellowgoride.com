@@ -1,4 +1,79 @@
 // =========================================================
+// Installable app (PWA): manifest, service worker, and an "Install" tip on the login page.
+// Everything here is wrapped so it can never break the app.
+// =========================================================
+(function () {
+  try {
+    var head = document.head;
+    function addLink(rel, href) {
+      if (document.querySelector('link[rel="' + rel + '"]')) return;
+      var l = document.createElement("link"); l.rel = rel; l.href = href; head.appendChild(l);
+    }
+    function addMeta(name, content) {
+      if (document.querySelector('meta[name="' + name + '"]')) return;
+      var m = document.createElement("meta"); m.name = name; m.content = content; head.appendChild(m);
+    }
+    addLink("manifest", "manifest.webmanifest");
+    addMeta("theme-color", "#F5B800");
+    addMeta("mobile-web-app-capable", "yes");
+    addMeta("apple-mobile-web-app-capable", "yes");
+    addMeta("apple-mobile-web-app-title", "YellowGo");
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("sw.js").catch(function () {});
+      });
+    }
+
+    // Install tip: login page only, never when already installed, never again after "Not now".
+    var onLogin = /login\.html$|\/$/.test(location.pathname);
+    var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+    var dismissed = false;
+    try { dismissed = localStorage.getItem("yg_install_dismissed") === "1"; } catch (e) {}
+    if (!onLogin || standalone || dismissed) return;
+
+    var deferredPrompt = null;
+    var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+    function showBanner(text, withButton) {
+      if (document.getElementById("yg-install-banner")) return;
+      var bar = document.createElement("div");
+      bar.id = "yg-install-banner";
+      bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:99998;background:#F5B800;color:#25221A;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;font:600 14px system-ui,-apple-system,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25);";
+      var span = document.createElement("span"); span.style.flex = "1"; span.textContent = text; bar.appendChild(span);
+      if (withButton) {
+        var yes = document.createElement("button"); yes.type = "button"; yes.textContent = "Install";
+        yes.style.cssText = "border:none;background:#25221A;color:#fff;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;";
+        yes.onclick = function () {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          deferredPrompt.userChoice.then(function () { deferredPrompt = null; bar.remove(); });
+        };
+        bar.appendChild(yes);
+      }
+      var no = document.createElement("button"); no.type = "button"; no.textContent = "Not now";
+      no.style.cssText = "border:none;background:transparent;color:#25221A;font-weight:600;cursor:pointer;padding:9px 4px;";
+      no.onclick = function () { try { localStorage.setItem("yg_install_dismissed", "1"); } catch (e) {} bar.remove(); };
+      bar.appendChild(no);
+      document.body.appendChild(bar);
+    }
+
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (document.body) showBanner("Install YellowGo Ride on your phone", true);
+      else document.addEventListener("DOMContentLoaded", function () { showBanner("Install YellowGo Ride on your phone", true); });
+    });
+
+    if (isIos) {
+      document.addEventListener("DOMContentLoaded", function () {
+        showBanner("To install: tap the Share button, then Add to Home Screen", false);
+      });
+    }
+  } catch (err) { /* installing must never break the app */ }
+})();
+
+// =========================================================
 // Sentry error monitoring (errors only: no session replay, no tracing)
 // The loader key below is public and safe to commit.
 // =========================================================
