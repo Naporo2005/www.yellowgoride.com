@@ -389,6 +389,7 @@
       map.addControl(new FitBtn());
 
       await loadDriverRecord();
+      if (isOnline) startLocationSharing();
       await loadDailyFeeToggle();
       updateFeeTabVisibility();
       subscribeToFeeSettingChanges();
@@ -619,14 +620,41 @@
     //   - accuracy filter -> skips any GPS reading worse than 60m, so a bad
     //                        fix (common indoors / dense areas) never gets
     //                        written to the database or shown on the map
+    // Small status pill so the driver (and you, while testing) can see if the location is really being shared.
+    function setGpsStatus(state, info){
+      let pill = document.getElementById('gps-pill');
+      if(state === 'off'){ if(pill) pill.remove(); return; }
+      if(!pill){
+        pill = document.createElement('div');
+        pill.id = 'gps-pill';
+        pill.style.cssText = 'position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:9999;max-width:80vw;padding:8px 12px;border-radius:999px;font:600 12px system-ui,-apple-system,sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.25);';
+        document.body.appendChild(pill);
+      }
+      const texts = {
+        waiting: ['Getting your location…', '#25221A', '#F5B800'],
+        ok:      ['Location shared (±' + Math.round(info || 0) + ' m)', '#fff', '#2E7D32'],
+        weak:    ['GPS signal weak (±' + Math.round(info || 0) + ' m). Go outside or near a window.', '#25221A', '#F5B800'],
+        blocked: ['Location is blocked. Allow location for this site, then go offline and online again.', '#fff', '#C62828'],
+        error:   [String(info || 'Location problem'), '#fff', '#C62828']
+      };
+      const t = texts[state] || texts.error;
+      pill.textContent = t[0]; pill.style.color = t[1]; pill.style.background = t[2];
+    }
+
     function startLocationSharing(){
-      if(!navigator.geolocation) return;
+      if(!navigator.geolocation) { setGpsStatus('error', 'This phone or browser has no location support.'); return; }
+      if(locationWatchId !== null) return;
+      setGpsStatus('waiting');
       locationWatchId = navigator.geolocation.watchPosition((pos) => {
         const { latitude, longitude, accuracy } = pos.coords;
 
         // Skip GPS fixes that are too imprecise to be useful (bad signal / indoors)
-        if (accuracy && accuracy > 60) {
+        // A fix worse than 60 m is skipped, UNLESS nothing was saved for over a minute:
+        // then a rough fix (up to 1 km) is better than being invisible to ride requests.
+        const noRecentSave = (Date.now() - lastSentAt) > 60000;
+        if (accuracy && accuracy > 60 && !(noRecentSave && accuracy <= 1000)) {
           console.warn('Skipping low-accuracy fix:', accuracy, 'm');
+          setGpsStatus('weak', accuracy);
           return;
         }
 
@@ -637,7 +665,10 @@
         const movedM = lastSentPos ? distanceMeters(lastSentPos, [latitude, longitude]) : Infinity;
         if(!lastSentPos || nowMs - lastSentAt >= 8000 || (movedM >= 25 && nowMs - lastSentAt >= 3000)){
           lastSentAt = nowMs; lastSentPos = [latitude, longitude];
-          window.YellowRide.updateDriverLocation(currentProfile.id, latitude, longitude);
+          window.YellowRide.updateDriverLocation(currentProfile.id, latitude, longitude).then((r) => {
+            if(r && r.success) setGpsStatus('ok', accuracy);
+            else setGpsStatus('error', 'Could not save location: ' + ((r && r.error) || 'unknown error'));
+          });
         }
         if(selfMarker) selfMarker.setLatLng([latitude, longitude]);
         else {
@@ -651,9 +682,13 @@
         // trip is in progress) — so it stays accurate as the driver moves,
         // instead of a single static line drawn once.
         if(activeRideTarget) redrawRoute([latitude, longitude]);
-      }, (err) => console.warn(err.message), { enableHighAccuracy:true, maximumAge:0, timeout:15000 });
+      }, (err) => {
+        console.warn(err.message);
+        if(err.code === 1) setGpsStatus('blocked');
+        else setGpsStatus('error', 'Location problem: ' + err.message);
+      }, { enableHighAccuracy:true, maximumAge:0, timeout:15000 });
     }
-    function stopLocationSharing(){ lastSentAt = 0; lastSentPos = null; if(locationWatchId !== null){ navigator.geolocation.clearWatch(locationWatchId); locationWatchId = null; } }
+    function stopLocationSharing(){ setGpsStatus('off'); lastSentAt = 0; lastSentPos = null; if(locationWatchId !== null){ navigator.geolocation.clearWatch(locationWatchId); locationWatchId = null; } }
 
     function subscribeToIncomingRequests(){
       window.YellowRide.supabaseClient.channel('incoming-rides')
