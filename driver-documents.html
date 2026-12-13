@@ -362,7 +362,12 @@ await renderDocumentCards();
 
 async function loadDriverRecord(){
 const { data, error } = await window.YellowRide.supabaseClient.from('drivers').select('*').eq('id', currentProfile.id).single();
-if (!error) driverRecord = data;
+if (!error) {
+// ID and licence numbers now live in a private table that only this driver and admins can read
+const { data: priv } = await window.YellowRide.supabaseClient.from('driver_private')
+.select('national_id_number, license_number').eq('driver_id', currentProfile.id).maybeSingle();
+driverRecord = { ...data, national_id_number: priv?.national_id_number || null, license_number: priv?.license_number || null };
+}
 }
 
 function populateFields(){
@@ -379,7 +384,7 @@ const statusEl = document.getElementById('id-save-status');
 const idNumber = document.getElementById('id-number-input').value.trim();
 if (!idNumber){ statusEl.style.color = 'var(--rust)'; statusEl.textContent = 'Enter your ID number.'; return; }
 
-const { error } = await window.YellowRide.supabaseClient.from('drivers').update({ national_id_number: idNumber }).eq('id', currentProfile.id);
+const { error } = await window.YellowRide.supabaseClient.from('driver_private').upsert({ driver_id: currentProfile.id, national_id_number: idNumber }, { onConflict: 'driver_id' });
 
 if (error){
 statusEl.style.color = 'var(--rust)';
@@ -401,9 +406,13 @@ const license = document.getElementById('license-input').value.trim();
 
 if (!plate){ statusEl.style.color = 'var(--rust)'; statusEl.textContent = 'Plate number is required.'; return; }
 
-const { error } = await window.YellowRide.supabaseClient.from('drivers').update({
-vehicle_plate_number: plate, vehicle_model: model, vehicle_color: color, license_number: license
+let { error } = await window.YellowRide.supabaseClient.from('drivers').update({
+vehicle_plate_number: plate, vehicle_model: model, vehicle_color: color
 }).eq('id', currentProfile.id);
+if (!error) {
+({ error } = await window.YellowRide.supabaseClient.from('driver_private')
+.upsert({ driver_id: currentProfile.id, license_number: license || null }, { onConflict: 'driver_id' }));
+}
 
 statusEl.style.color = error ? 'var(--rust)': 'var(--green)';
 statusEl.textContent = error ? error.message: 'Vehicle details saved.';
