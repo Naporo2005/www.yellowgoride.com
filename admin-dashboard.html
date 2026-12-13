@@ -841,7 +841,7 @@ body.innerHTML = recentRides.map(r => `
 // ============ VERIFICATION QUEUE ============
 async function loadVerificationQueue(){
 const db = window.YellowRide.supabaseClient;
-const { data, error } = await db.from('driver_documents').select('*, drivers(driver_code, national_id_number, profiles(full_name))').eq('status', 'pending').order('uploaded_at', { ascending: true });
+const { data, error } = await db.from('driver_documents').select('*, drivers(driver_code, profiles(full_name))').eq('status', 'pending').order('uploaded_at', { ascending: true });
 
 const body = document.getElementById('verification-body');
 const countPill = document.getElementById('verify-count');
@@ -972,7 +972,7 @@ await loadOverview();
 let allDriversCache = [];
 async function loadDrivers(){
 const db = window.YellowRide.supabaseClient;
-const { data } = await db.from('drivers').select('*, profiles(full_name, status)').order('created_at', { ascending: false });
+const { data } = await db.from('drivers').select('*, profiles(full_name, status), driver_private(national_id_number, license_number)').order('created_at', { ascending: false });
 allDriversCache = data || [];
 renderDriversTable(allDriversCache);
 }
@@ -984,7 +984,7 @@ body.innerHTML = list.map(d => `
 <tr>
 <td>${escapeHtml(d.profiles?.full_name || 'Unknown')}</td>
 <td style="font-family:'JetBrains Mono',monospace; font-size:12px;">${d.driver_code}</td>
-<td style="font-family:'JetBrains Mono',monospace; font-size:11.5px; color:var(--muted);">${escapeHtml(d.national_id_number || '—')}</td>
+<td style="font-family:'JetBrains Mono',monospace; font-size:11.5px; color:var(--muted);">${escapeHtml(d.driver_private?.national_id_number || '—')}</td>
 <td><span class="pill ${statusPillClass(d.verification_status)}">${d.verification_status}</span></td>
 <td><span class="pill ${d.profiles?.status === 'active' ? 'active': 'suspended'}">${d.profiles?.status || 'active'}</span></td>
 <td>${d.rating_avg ? d.rating_avg.toFixed(1): '—'}</td>
@@ -1002,7 +1002,7 @@ const q = e.target.value.toLowerCase();
 renderDriversTable(allDriversCache.filter(d =>
 (d.profiles?.full_name || '').toLowerCase().includes(q) ||
 (d.driver_code || '').toLowerCase().includes(q) ||
-(d.national_id_number || '').toLowerCase().includes(q)
+(d.driver_private?.national_id_number || '').toLowerCase().includes(q)
 ));
 });
 
