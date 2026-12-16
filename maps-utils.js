@@ -77,27 +77,26 @@ function makeIcon(color) {
 }
 
 /**
- * Driver marker: a top-down vehicle in black on a round yellow badge, so it stands out on the map.
+ * Driver marker: a small top-down vehicle, sized to sit on the road. The thin white
+ * glow keeps the black lines readable on the map.
  * Used on both the driver page (your own position) and the passenger page (the driver's position).
  */
 function makeVehicleIcon() {
   return L.divIcon({
     className: 'yr-marker',
     html: `<div role="img" aria-label="Driver" style="
-        width:44px;height:44px;box-sizing:border-box;border-radius:50%;
-        display:flex;align-items:center;justify-content:center;
-        background:#FFC93C;color:#161512;border:2px solid #161512;
-        box-shadow:0 1px 4px rgba(0,0,0,0.45);
-      "><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" data-mark="vehicle" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3.5c3 0 6 1.5 7 5V27a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 9 27V8.5c1-3.5 4-5 7-5z"/><path d="M11.5 13l1.5-3.5h6l1.5 3.5M12 22.5h8"/><path d="M9 11H7v5h2M23 11h2v5h-2M9 20H7v5h2M23 20h2v5h-2" stroke-linecap="butt"/></svg></div>`,
-    iconSize: [44, 44],
-    iconAnchor: [22, 22],
+        width:28px;height:28px;color:#161512;
+        filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
+      "><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="28" height="28" data-mark="vehicle" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3.5c3 0 6 1.5 7 5V27a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 9 27V8.5c1-3.5 4-5 7-5z"/><path d="M11.5 13l1.5-3.5h6l1.5 3.5M12 22.5h8"/><path d="M9 11H7v5h2M23 11h2v5h-2M9 20H7v5h2M23 20h2v5h-2" stroke-linecap="butt"/></svg></div>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
   });
 }
 
 const YR_ICONS = {
   pickup: makeIcon('#FFC93C'),   // yellow
   dropoff: makeIcon('#0B6E4F'), // green
-  driver: makeVehicleIcon(),    // top-down vehicle badge
+  driver: makeVehicleIcon(),    // small top-down vehicle
 };
 
 /**
