@@ -76,10 +76,35 @@ function makeIcon(color) {
   });
 }
 
+/**
+ * Driver marker: a small yellow-and-black tricycle, so drivers look like vehicles on the map.
+ * Used on both the driver page (your own position) and the passenger page (the driver's position).
+ */
+function makeVehicleIcon() {
+  return L.divIcon({
+    className: 'yr-marker',
+    html: `<div style="width:48px;height:48px;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.45));">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="48" height="48" aria-label="Driver">
+        <ellipse cx="33" cy="57.5" rx="22" ry="3" fill="#000" opacity=".22"/>
+        <circle cx="16" cy="48" r="8" fill="#161512"/><circle cx="16" cy="48" r="3.2" fill="#FFC93C"/>
+        <circle cx="52" cy="49" r="7" fill="#161512"/><circle cx="52" cy="49" r="2.8" fill="#FFC93C"/>
+        <path d="M6 42 V22 Q6 12 16 12 H35 Q40 12 42.5 16.5 L55 38 Q58 43 58 45 Q58 47 55 47 H9 Q6 47 6 44Z" fill="#FFC93C" stroke="#161512" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M3.5 21 Q3.5 9.5 16 9.5 H36 Q42 9.5 45 15 L46.5 18 H3.5Z" fill="#161512"/>
+        <path d="M33 21 H42.5 L51 36 H33Z" fill="#161512"/>
+        <path d="M36 24 H40.5 L45.5 33 H36Z" fill="#FFC93C" opacity=".55"/>
+        <circle cx="55" cy="41" r="2.6" fill="#fff" stroke="#161512" stroke-width="1.3"/>
+        <rect x="12" y="22" width="15" height="11" rx="2" fill="#161512"/>
+      </svg>
+    </div>`,
+    iconSize: [48, 48],
+    iconAnchor: [24, 28],
+  });
+}
+
 const YR_ICONS = {
   pickup: makeIcon('#FFC93C'),   // yellow
   dropoff: makeIcon('#0B6E4F'), // green
-  driver: makeIcon('#C4432B'),  // rust — moving marker stands out from static pins
+  driver: makeVehicleIcon(),    // yellow-and-black tricycle
 };
 
 /**
