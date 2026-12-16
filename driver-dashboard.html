@@ -312,6 +312,7 @@
     let driverRecord = null;
     let isOnline = false;
     let isClearedToday = false;
+    let feeStatusKnown = false;   // becomes true once today's fee status has really been loaded
     let dailyFeeEnabled = true; // updated from platform_settings on load
     let activeRideId = null;
     let incomingRideId = null;
@@ -395,6 +396,7 @@
       subscribeToFeeSettingChanges();
       await refreshFeeStatus();
       renderBanners();
+      startAvailabilitySync();
       renderStats();
       await loadTripHistory();
       subscribeToIncomingRequests();
@@ -487,8 +489,7 @@
     async function loadDriverRecord(){
       const { data } = await window.YellowRide.supabaseClient.from('drivers').select('*').eq('id', currentProfile.id).single();
       driverRecord = data;
-      isOnline = driverRecord?.availability === 'online';
-      updateToggleUI();
+      applyAvailability();
       document.getElementById('driver-code-chip').textContent = driverRecord?.driver_code || '—';
     }
 
@@ -505,12 +506,14 @@
     async function refreshFeeStatus(){
       if(!dailyFeeEnabled){
         isClearedToday = true; // treat every driver as cleared while fees are off
+        feeStatusKnown = true;
         renderFeeStatusCard('free', true);
         updateToggleUI();
         return;
       }
       const { isClearedToday: cleared, status } = await window.YellowRide.getFeeStatusToday(currentProfile.id);
       isClearedToday = cleared;
+      feeStatusKnown = true;
       renderFeeStatusCard(status, cleared);
       updateToggleUI();
     }
@@ -569,16 +572,25 @@
       document.getElementById('rating-value-text').textContent = (driverRecord.rating_avg || 0).toFixed(1);
     }
 
+    let togglePending = false;
     document.getElementById('availability-switch').addEventListener('click', async () => {
+      if(togglePending) return;
+      await syncAvailability();   // make sure we act on the real, current state
       if(driverRecord?.verification_status !== 'verified'){
-        alert('Your account must be verified before you can go online.');
+        alert('Your account must be verified and approved before you can go online.');
         return;
       }
-      if(!isClearedToday && !isOnline){
+      if(driverRecord?.availability === 'on_trip'){
+        alert('Finish your current trip first.');
+        return;
+      }
+      if(!feeStatusKnown) await refreshFeeStatus();
+      if(feeStatusKnown && !isClearedToday && !isOnline){
         alert("You haven't paid today's fee yet. Go to the Daily Fee tab to submit payment.");
         return;
       }
       const targetState = !isOnline;
+      togglePending = true;
       updateToggleUI(true);
 
       const timeoutPromise = new Promise((_, reject) =>
@@ -590,16 +602,21 @@
       try {
         const { error } = await Promise.race([updatePromise, timeoutPromise]);
         if(error) throw error;
-        isOnline = targetState;
-        updateToggleUI();
-        if(isOnline) startLocationSharing(); else stopLocationSharing();
+        driverRecord = { ...driverRecord, availability: targetState ? 'online' : 'offline' };
+        applyAvailability();
         renderIdleOrRequest();
       } catch(err){
-        updateToggleUI();
+        // We can't be sure whether the server applied the change, so ask it.
+        await syncAvailability();
         alert('Could not update your status: ' + err.message);
+      } finally {
+        togglePending = false;
+        updateToggleUI();
       }
     });
 
+    // The toggle always mirrors the database: ONLINE, ON TRIP or OFFLINE.
+    // It only looks faded when it is OFF and you are not allowed to go online yet.
     function updateToggleUI(pending){
       const sw = document.getElementById('availability-switch');
       const label = document.getElementById('availability-label');
@@ -607,9 +624,50 @@
         label.textContent = 'UPDATING…';
         return;
       }
-      sw.classList.toggle('online', isOnline);
-      sw.classList.toggle('locked', driverRecord?.verification_status !== 'verified' || !isClearedToday);
-      label.textContent = isOnline ? 'ONLINE' : 'OFFLINE';
+      const state = driverRecord?.availability;
+      const on = state === 'online' || state === 'on_trip';
+      const mayGoOnline = driverRecord?.verification_status === 'verified' && (isClearedToday || !feeStatusKnown);
+      sw.classList.toggle('online', on);
+      sw.classList.toggle('locked', !on && !mayGoOnline);
+      label.textContent = state === 'on_trip' ? 'ON TRIP' : (state === 'online' ? 'ONLINE' : 'OFFLINE');
+    }
+
+    // Apply driverRecord.availability everywhere: toggle, ride requests, and location sharing.
+    function applyAvailability(){
+      const state = driverRecord?.availability;
+      isOnline = state === 'online';
+      if(state === 'online' || state === 'on_trip') startLocationSharing(); else stopLocationSharing();
+      updateToggleUI();
+    }
+
+    // Re-read the real status from the server (on open, when the app comes back to the screen,
+    // when the connection returns, every 30 seconds, and live when the row changes).
+    async function syncAvailability(){
+      if(!currentProfile) return;
+      const { data } = await window.YellowRide.supabaseClient
+        .from('drivers').select('availability, verification_status').eq('id', currentProfile.id).single();
+      if(!data) return;
+      const before = driverRecord?.availability;
+      driverRecord = { ...driverRecord, availability: data.availability, verification_status: data.verification_status };
+      if(before !== data.availability){
+        applyAvailability();
+        renderIdleOrRequest();
+      } else {
+        updateToggleUI();
+      }
+    }
+
+    function startAvailabilitySync(){
+      document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible'){ syncAvailability(); refreshFeeStatus(); } });
+      window.addEventListener('focus', syncAvailability);
+      window.addEventListener('online', syncAvailability);
+      setInterval(() => { if(document.visibilityState === 'visible') syncAvailability(); }, 30000);
+      window.YellowRide.supabaseClient.channel('driver-self-' + currentProfile.id)
+        .on('postgres_changes', { event:'UPDATE', schema:'public', table:'drivers', filter:'id=eq.' + currentProfile.id }, (payload) => {
+          const before = driverRecord?.availability;
+          driverRecord = { ...driverRecord, availability: payload.new.availability, verification_status: payload.new.verification_status };
+          if(before !== payload.new.availability){ applyAvailability(); renderIdleOrRequest(); } else { updateToggleUI(); }
+        }).subscribe();
     }
 
     // ============ LOCATION SHARING (GPS accuracy fix applied) ============
