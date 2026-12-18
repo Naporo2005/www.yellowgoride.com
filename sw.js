@@ -1,7 +1,7 @@
 // YellowGo Ride service worker.
-// It never serves old copies of your pages: pages always come from the network first.
-// If the phone is offline, it shows offline.html instead of a browser error.
-const CACHE = "yellowgo-shell-v1";
+// 1) Pages always come from the network first; if the phone is offline it shows offline.html.
+// 2) It receives ride-alert push notifications and opens the driver dashboard when tapped.
+const CACHE = "yellowgo-shell-v2";
 const OFFLINE_URL = "offline.html";
 
 self.addEventListener("install", (event) => {
@@ -21,4 +21,38 @@ self.addEventListener("fetch", (event) => {
   // Only handle page loads. Database, maps, payments and everything else go straight to the network.
   if (req.method !== "GET" || req.mode !== "navigate") return;
   event.respondWith(fetch(req).catch(() => caches.match(OFFLINE_URL)));
+});
+
+// ---- Push notifications (ride alerts) ----
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; }
+  catch (e) { data = { body: event.data ? event.data.text() : "" }; }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "YellowGo Ride", {
+      body: data.body || "",
+      icon: "icon-192.png",
+      tag: "ride-request",
+      renotify: true,
+      requireInteraction: true,
+      vibrate: [300, 150, 300, 150, 300],
+      data: { url: data.url || "driver-dashboard.html" }
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || "driver-dashboard.html", self.registration.scope).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (c.url.startsWith(self.registration.scope) && "focus" in c) {
+          if ("navigate" in c) c.navigate(target);
+          return c.focus();
+        }
+      }
+      return self.clients.openWindow(target);
+    })
+  );
 });
