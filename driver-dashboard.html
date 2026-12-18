@@ -207,6 +207,10 @@
     <i class="fa-solid fa-money-bill-wave"></i>
     <span>You haven't paid today's fee yet. <a id="go-to-fee-link">Pay now</a> to go online.</span>
   </div>
+  <div class="banner info" id="push-banner">
+    <i class="fa-solid fa-bell"></i>
+    <span id="push-banner-text"></span>
+  </div>
 
   <div class="top-tabs">
     <div class="top-tab active" data-view="rides">Rides</div>
@@ -397,6 +401,7 @@
       await refreshFeeStatus();
       renderBanners();
       startAvailabilitySync();
+      renderPushBanner();
       renderStats();
       await loadTripHistory();
       subscribeToIncomingRequests();
@@ -668,6 +673,74 @@
           driverRecord = { ...driverRecord, availability: payload.new.availability, verification_status: payload.new.verification_status };
           if(before !== payload.new.availability){ applyAvailability(); renderIdleOrRequest(); } else { updateToggleUI(); }
         }).subscribe();
+    }
+
+    // ============ RIDE ALERT NOTIFICATIONS (push) ============
+    // Asks the driver for permission in plain words, then saves this phone so the server can alert it.
+    const VAPID_PUBLIC_KEY = 'BOW73CmtpSJSpipwwARVYVE_Kq22KIIp27P09k6yqd5iSgSN_QY7Llv-mbNjSFu7eNHe2PrauXTlCMfHRzHFZC0';
+    const pushSupported = ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
+    const pushIsIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const pushIsInstalled = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+
+    function pushKeyToBytes(b64){
+      const pad = '='.repeat((4 - b64.length % 4) % 4);
+      const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+      return Uint8Array.from(raw, c => c.charCodeAt(0));
+    }
+    function setPushBanner(html){
+      const el = document.getElementById('push-banner');
+      if(!html){ el.classList.remove('show'); return; }
+      document.getElementById('push-banner-text').innerHTML = html;
+      el.classList.add('show');
+    }
+    async function pushRegistration(){
+      return Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((_, rej) => setTimeout(() => rej(new Error('Notifications are still starting. Please try again in a moment.')), 8000))
+      ]);
+    }
+    async function savePushSubscription(sub){
+      const j = sub.toJSON();
+      const { error } = await window.YellowRide.supabaseClient.rpc('register_push_subscription', {
+        p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_user_agent: navigator.userAgent
+      });
+      if(error) throw error;
+    }
+    async function ensurePushSubscribed(){
+      const reg = await pushRegistration();
+      let sub = await reg.pushManager.getSubscription();
+      if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyToBytes(VAPID_PUBLIC_KEY) });
+      await savePushSubscription(sub);
+    }
+    async function enablePushAlerts(){          // runs from a tap, so the phone will show its permission box
+      try{
+        const result = await Notification.requestPermission();
+        if(result === 'granted'){ await ensurePushSubscribed(); }
+      }catch(err){
+        alert('Could not turn on ride alerts: ' + err.message);
+      }
+      await renderPushBanner();
+    }
+    async function renderPushBanner(){
+      if(!currentProfile || driverRecord?.verification_status !== 'verified'){ setPushBanner(''); return; }
+      if(!pushSupported){
+        if(pushIsIos && !pushIsInstalled){
+          setPushBanner('To get ride alerts on iPhone: tap the <b>Share</b> button, choose <b>Add to Home Screen</b>, then open YellowGo from your Home Screen.');
+        } else {
+          setPushBanner('Ride alerts are not supported on this phone or browser. You will still get a text message.');
+        }
+        return;
+      }
+      if(Notification.permission === 'granted'){
+        try{ await ensurePushSubscribed(); setPushBanner(''); }
+        catch(err){ setPushBanner('Ride alerts need a quick fix. <a id="push-enable-link">Tap here to try again</a>.'); }
+      } else if(Notification.permission === 'denied'){
+        setPushBanner('Ride alerts are <b>blocked</b>. To turn them on: open your browser menu, choose <b>Site settings</b> (or tap the lock icon), set <b>Notifications</b> to Allow, then reopen the app.');
+      } else {
+        setPushBanner('Get a <b>notification</b> the moment a ride is requested near you, even when the app is closed. <a id="push-enable-link">Turn on ride alerts</a>');
+      }
+      const link = document.getElementById('push-enable-link');
+      if(link) link.onclick = enablePushAlerts;
     }
 
     // ============ LOCATION SHARING (GPS accuracy fix applied) ============
@@ -1103,7 +1176,17 @@
     document.getElementById('avatar-btn').addEventListener('click', () => {
       if(confirm('Log out of YellowRide?')){
         stopLocationSharing();
-        window.YellowRide.logoutUser().then(() => window.location.href = 'login.html');
+        (async () => {
+          try{
+            if(pushSupported){
+              const reg = await pushRegistration();
+              const sub = await reg.pushManager.getSubscription();
+              if(sub) await window.YellowRide.supabaseClient.rpc('remove_push_subscription', { p_endpoint: sub.endpoint });
+            }
+          }catch(e){ /* logging out must never fail because of notifications */ }
+          await window.YellowRide.logoutUser();
+          window.location.href = 'login.html';
+        })();
       }
     });
   </script>
