@@ -35,7 +35,7 @@
     var deferredPrompt = null;
     var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
-    function showBanner(text, withButton) {
+    function showBanner(text, withButton, dismissLabel) {
       if (document.getElementById("yg-install-banner")) return;
       var bar = document.createElement("div");
       bar.id = "yg-install-banner";
@@ -51,7 +51,7 @@
         };
         bar.appendChild(yes);
       }
-      var no = document.createElement("button"); no.type = "button"; no.textContent = "Not now";
+      var no = document.createElement("button"); no.type = "button"; no.textContent = dismissLabel || "Not now";
       no.style.cssText = "border:none;background:transparent;color:#25221A;font-weight:600;cursor:pointer;padding:9px 4px;";
       no.onclick = function () { try { localStorage.setItem("yg_install_dismissed", "1"); } catch (e) {} bar.remove(); };
       bar.appendChild(no);
@@ -67,7 +67,7 @@
 
     if (isIos) {
       document.addEventListener("DOMContentLoaded", function () {
-        showBanner("To install: tap the Share button, then Add to Home Screen", false);
+        showBanner("iPhone: in Safari tap the Share icon (square with arrow), then Add to Home Screen", false, "Got it");
       });
     }
   } catch (err) { /* installing must never break the app */ }
