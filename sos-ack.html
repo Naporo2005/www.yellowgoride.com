@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>YellowGo Ride — Emergency response</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{ --charcoal:#161512; --white:#FFFCF5; --yellow:#FFC93C; --green:#0B6E4F; --rust:#C4432B; --muted:#8a8577; }
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter',sans-serif;background:var(--charcoal);color:#161512;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+.card{background:var(--white);border-radius:20px;width:100%;max-width:400px;padding:32px 28px;text-align:center;}
+.icon{width:64px;height:64px;border-radius:50%;font-size:32px;line-height:64px;margin:0 auto 14px;}
+.icon.ok{background:rgba(11,110,79,0.1);color:var(--green);}
+.icon.bad{background:rgba(196,67,43,0.1);color:var(--rust);}
+h1{font-family:'Sora',sans-serif;font-size:21px;font-weight:700;margin-bottom:8px;}
+p{font-size:14px;color:var(--muted);line-height:1.5;}
+</style>
+</head>
+<body>
+<div class="card">
+<div class="icon" id="icon">…</div>
+<h1 id="title">Checking…</h1>
+<p id="text"></p>
+</div>
+<script>
+// sos-ack.html — opened from the emergency SMS. Marks the emergency as "being answered" so the next contact is not alerted.
+const SUPABASE_URL = "https://ygdydzwhtcfuoedyxvjb.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_1OJYpFSbWz_YsfM1GkWo7Q_-48YPiHS";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = (id) => document.getElementById(id);
+(async function(){
+  const token = new URLSearchParams(location.search).get('t') || '';
+  if (token.length < 20){ fail('This link is not valid.'); return; }
+  const { data, error } = await sb.rpc('acknowledge_emergency_by_token', { p_token: token });
+  if (error){ fail('Something went wrong. Please call the person now and open the YellowGo admin page.'); return; }
+  if (data === true){
+    $('icon').className = 'icon ok'; $('icon').textContent = '✓';
+    $('title').textContent = 'Thank you';
+    $('text').textContent = 'Marked as: someone is responding. Please call the person now. Open the YellowGo admin page for details and the map.';
+  } else {
+    fail('This emergency was already answered or closed. Open the YellowGo admin page to check.');
+  }
+  function fail(msg){ $('icon').className = 'icon bad'; $('icon').textContent = '!'; $('title').textContent = 'Not confirmed'; $('text').textContent = msg; }
+})();
+</script>
+</body>
+</html>
