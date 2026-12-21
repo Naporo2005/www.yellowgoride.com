@@ -1225,7 +1225,7 @@ document.getElementById('driver-code-value').textContent = data.driver_code || '
 document.getElementById('driver-name-value').textContent = data.profiles?.full_name || 'Driver';
 const sosBtn = document.getElementById('sos-btn');
 sosBtn.style.display = 'flex';
-sosBtn.onclick = () => openSos(data.profiles?.full_name || 'Driver', data.driver_code, data.vehicle_plate_number);
+sosBtn.onclick = () => openSos(data.profiles?.full_name || 'Driver', data.driver_code, data.vehicle_plate_number, activeRideId);
 
 const driverPhone = data.profiles?.phone_number;
 const callBtn = document.getElementById('call-driver-btn');
@@ -1448,11 +1448,15 @@ window.YellowRide.logoutUser().then(() => window.location.href = 'login.html');
 <div class="sos-backdrop" id="sos-backdrop">
 <div class="sos-sheet" role="dialog" aria-modal="true" aria-labelledby="sos-title">
 <h3 id="sos-title">Emergency</h3>
-<p class="sos-note">Share these details with the police or your family. Your driver's details are shown below.</p>
+<p class="sos-note">Share these details with the police or your family. Your driver's details are shown below. YellowGo does not replace the police or ambulance. If you are in danger, call 191 or 112 first.</p>
 <div class="sos-info">
 <div><span>Driver name</span><strong id="sos-name">—</strong></div>
 <div><span>Driver code</span><strong id="sos-code">—</strong></div>
 <div><span>Plate number</span><strong id="sos-plate">—</strong></div>
+</div>
+<div id="sos-alert-box" style="display:none; margin-bottom:10px;">
+<button type="button" class="sos-call" id="sos-send" style="width:100%; border:none; cursor:pointer; background:#B71C1C;">Send alert to YellowGo</button>
+<div id="sos-msg" style="font-size:.88rem; margin-top:6px; line-height:1.4;"></div>
 </div>
 <a class="sos-call" href="tel:191">Call Police (191)</a>
 <a class="sos-call alt" href="tel:112">Call Emergency (112)</a>
@@ -1460,17 +1464,75 @@ window.YellowRide.logoutUser().then(() => window.location.href = 'login.html');
 </div>
 </div>
 <script>
-function openSos(name, code, plate){
+let _sosRideId = null, _sosArmed = false, _sosTimer = null, _sosBusy = false;
+async function sosAlertsEnabled(){
+  try {
+    const { data } = await window.YellowRide.supabaseClient.from('platform_settings').select('value').eq('key', 'sos_alerts_enabled').maybeSingle();
+    return !!(data && data.value && data.value.enabled);
+  } catch (e) { return false; }
+}
+function sosGetPosition(){
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 4000, maximumAge: 30000 }
+    );
+  });
+}
+function sosReset(){
+  _sosArmed = false; clearTimeout(_sosTimer);
+  const btn = document.getElementById('sos-send'); const msg = document.getElementById('sos-msg');
+  if (btn){ btn.disabled = false; btn.style.display = ''; btn.textContent = 'Send alert to YellowGo'; }
+  if (msg){ msg.textContent = ''; msg.style.color = ''; }
+}
+function openSos(name, code, plate, rideId){
   document.getElementById('sos-name').textContent = name || '—';
   document.getElementById('sos-code').textContent = code || '—';
   document.getElementById('sos-plate').textContent = plate || '—';
+  _sosRideId = rideId || null;
+  sosReset();
   document.getElementById('sos-backdrop').classList.add('open');
+  sosAlertsEnabled().then((on) => { document.getElementById('sos-alert-box').style.display = on ? 'block' : 'none'; });
+}
+async function sosSend(){
+  if (_sosBusy) return;
+  const btn = document.getElementById('sos-send'); const msg = document.getElementById('sos-msg');
+  if (!_sosArmed){
+    _sosArmed = true; btn.textContent = 'Are you sure? Tap again to send';
+    clearTimeout(_sosTimer);
+    _sosTimer = setTimeout(() => { _sosArmed = false; btn.textContent = 'Send alert to YellowGo'; }, 6000);
+    return;
+  }
+  _sosArmed = false; clearTimeout(_sosTimer); _sosBusy = true;
+  btn.disabled = true; btn.textContent = 'Sending…'; msg.textContent = '';
+  try {
+    const pos = await sosGetPosition();
+    const { data, error } = await window.YellowRide.supabaseClient.rpc('trigger_sos', { p_ride_id: _sosRideId, p_lat: pos ? pos.lat : null, p_lng: pos ? pos.lng : null });
+    if (!error && data && data.alerted){
+      btn.style.display = 'none';
+      msg.style.color = '#1B7F4B';
+      msg.textContent = 'Your emergency alert has been sent to YellowGo. Our team will try to contact you. If you are in danger, call 191 or 112 now.';
+    } else {
+      btn.disabled = false; btn.textContent = 'Send alert to YellowGo';
+      msg.style.color = '#C62828';
+      msg.textContent = 'We could not alert YellowGo right now. Please call 191 or 112 now.';
+    }
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Send alert to YellowGo';
+    msg.style.color = '#C62828';
+    msg.textContent = 'We could not alert YellowGo right now. Please call 191 or 112 now.';
+  }
+  _sosBusy = false;
 }
 (function(){
   const bd = document.getElementById('sos-backdrop');
   const cl = document.getElementById('sos-close');
+  const sd = document.getElementById('sos-send');
   if (cl) cl.addEventListener('click', () => bd.classList.remove('open'));
   if (bd) bd.addEventListener('click', e => { if (e.target === bd) bd.classList.remove('open'); });
+  if (sd) sd.addEventListener('click', sosSend);
 })();
 </script>
 </body>
