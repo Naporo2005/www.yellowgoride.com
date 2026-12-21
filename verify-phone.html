@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>YellowGo Ride — Verify your phone</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="icon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{ --charcoal:#161512; --white:#FFFCF5; --yellow:#FFC93C; --green:#0B6E4F; --rust:#C4432B; --line:#E8E1CF; --muted:#8a8577; --text:#161512; }
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter',sans-serif;background:var(--charcoal);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+.card{background:var(--white);border-radius:20px;width:100%;max-width:400px;padding:32px 28px;}
+h1{font-family:'Sora',sans-serif;font-size:22px;font-weight:700;margin-bottom:6px;}
+p.sub{font-size:13.5px;color:var(--muted);margin-bottom:24px;line-height:1.5;}
+.field{margin-bottom:16px;}
+.field label{display:block;font-size:12.5px;font-weight:600;margin-bottom:6px;}
+.field input{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;font-size:14px;}
+.field input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(11,110,79,0.12);}
+#code-input{font-size:24px;letter-spacing:8px;text-align:center;font-family:'Sora',sans-serif;}
+.btn-primary{width:100%;padding:13px 0;background:var(--yellow);color:var(--charcoal);border:none;border-radius:10px;font-family:'Sora',sans-serif;font-weight:700;font-size:15px;cursor:pointer;}
+.btn-primary:disabled{opacity:.55;cursor:not-allowed;}
+.btn-link{display:block;width:100%;margin-top:12px;padding:10px 0;background:none;border:none;color:var(--green);font-weight:600;font-size:13.5px;cursor:pointer;}
+.btn-link:disabled{color:var(--muted);cursor:not-allowed;}
+.status-msg{margin-top:14px;margin-bottom:4px;padding:10px 14px;border-radius:8px;font-size:13px;display:none;text-align:center;}
+.status-msg.error{display:block;background:rgba(196,67,43,0.08);color:var(--rust);}
+.status-msg.success{display:block;background:rgba(11,110,79,0.08);color:var(--green);}
+.back-link{display:block;text-align:center;margin-top:16px;font-size:13px;color:var(--muted);text-decoration:none;}
+.hidden{display:none;}
+.done{text-align:center;}
+.done .tick{width:64px;height:64px;border-radius:50%;background:rgba(11,110,79,0.1);color:var(--green);font-size:34px;line-height:64px;margin:0 auto 14px;}
+a.btn-primary{display:block;text-align:center;text-decoration:none;line-height:1.2;padding:14px 0;}
+</style>
+</head>
+<body>
+<div class="card">
+
+<div id="step-verify">
+<h1>Verify your phone number</h1>
+<p class="sub" id="sub-text">We send a 6-digit code by SMS to confirm that this number is yours. You only do this once.</p>
+
+<div class="field" id="phone-field">
+<label for="phone-input">Phone number</label>
+<input type="tel" id="phone-input" placeholder="e.g. 0244000000" autocomplete="tel" />
+</div>
+
+<button class="btn-link" id="send-btn" style="margin-top:0;margin-bottom:14px;">Send code</button>
+
+<div class="field">
+<label for="code-input">6-digit code</label>
+<input type="text" id="code-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••" />
+</div>
+
+<div class="status-msg" id="status"></div>
+<button class="btn-primary" id="verify-btn">Verify</button>
+<a href="login.html" class="back-link">← Back to login</a>
+</div>
+
+<div id="step-done" class="done hidden">
+<div class="tick">✓</div>
+<h1>Phone verified</h1>
+<p class="sub">Thank you. Your number is confirmed. You can now log in.</p>
+<a href="login.html" class="btn-primary">Log in</a>
+</div>
+
+</div>
+
+<script>
+// verify-phone.html — enter the 6-digit SMS code after signup (shown once per account).
+// This page is not linked yet. Later: after signup (and at login if the account is not verified)
+// send the user to  verify-phone.html?phone=0244000000&auto=1   (auto=1 sends the code on arrival).
+const SUPABASE_URL = "https://ygdydzwhtcfuoedyxvjb.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_1OJYpFSbWz_YsfM1GkWo7Q_-48YPiHS";
+const PHONE_CODE_URL = SUPABASE_URL + "/functions/v1/phone-code";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const $ = (id) => document.getElementById(id);
+const statusEl = $('status');
+function show(msg, kind){ statusEl.className = 'status-msg ' + kind; statusEl.textContent = msg; }
+function clearMsg(){ statusEl.className = 'status-msg'; statusEl.textContent = ''; }
+
+function normalizePhone(p){
+  const d = String(p || '').replace(/\D/g, '');
+  if (/^233\d{9}$/.test(d)) return '0' + d.slice(3);
+  if (/^0\d{9}$/.test(d)) return d;
+  if (/^\d{9}$/.test(d)) return '0' + d;
+  return d;
+}
+
+const params = new URLSearchParams(location.search);
+let phone = normalizePhone(params.get('phone') || sessionStorage.getItem('yg_verify_phone') || '');
+if (/^0\d{9}$/.test(phone)){
+  sessionStorage.setItem('yg_verify_phone', phone);
+  $('phone-input').value = phone;
+  $('phone-field').classList.add('hidden');
+  $('sub-text').textContent = 'We send a 6-digit code by SMS to ' + phone + ' to confirm that this number is yours. You only do this once.';
+}
+
+let timer = null;
+function startCountdown(seconds){
+  const btn = $('send-btn');
+  let left = seconds;
+  btn.disabled = true;
+  clearInterval(timer);
+  timer = setInterval(() => {
+    left -= 1;
+    if (left <= 0){ clearInterval(timer); btn.disabled = false; btn.textContent = 'Send a new code'; }
+    else { btn.textContent = 'Send a new code in ' + left + 's'; }
+  }, 1000);
+  btn.textContent = 'Send a new code in ' + left + 's';
+}
+
+function currentPhone(){ return normalizePhone($('phone-input').value); }
+
+async function sendCode(){
+  const p = currentPhone();
+  if (!/^0\d{9}$/.test(p)){ show('Enter a valid phone number.', 'error'); return; }
+  clearMsg();
+  $('send-btn').disabled = true;
+  try {
+    const res = await fetch(PHONE_CODE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY },
+      body: JSON.stringify({ mode: 'send_signup', phone_number: p }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 429){ show(data.error || 'Please wait a moment.', 'error'); startCountdown(60); return; }
+    if (data.success === false || data.error){ show(data.error || 'Could not send the code. Try again.', 'error'); $('send-btn').disabled = false; return; }
+    show('If this number needs verification, a code is on its way by SMS.', 'success');
+    startCountdown(60);
+    $('code-input').focus();
+  } catch (e) {
+    show('No internet. Please try again.', 'error');
+    $('send-btn').disabled = false;
+  }
+}
+
+async function verify(){
+  const p = currentPhone();
+  const code = $('code-input').value.trim();
+  if (!/^0\d{9}$/.test(p)){ show('Enter a valid phone number.', 'error'); return; }
+  if (!/^\d{6}$/.test(code)){ show('Enter the 6-digit code.', 'error'); return; }
+  clearMsg();
+  const btn = $('verify-btn');
+  btn.disabled = true; btn.textContent = 'Checking…';
+  const { data, error } = await sb.rpc('verify_signup_code', { p_phone: p, p_code: code });
+  btn.disabled = false; btn.textContent = 'Verify';
+  if (error){ show('Something went wrong. Please try again.', 'error'); return; }
+  if (data === true){
+    sessionStorage.removeItem('yg_verify_phone');
+    $('step-verify').classList.add('hidden');
+    $('step-done').classList.remove('hidden');
+  } else {
+    show('Wrong or expired code. Check the SMS or ask for a new code.', 'error');
+  }
+}
+
+$('send-btn').addEventListener('click', sendCode);
+$('verify-btn').addEventListener('click', verify);
+$('code-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') verify(); });
+if (params.get('auto') === '1' && /^0\d{9}$/.test(phone)) sendCode();
+</script>
+</body>
+</html>
