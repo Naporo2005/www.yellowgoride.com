@@ -1110,6 +1110,7 @@ if (!data || data.length === 0){ panel.innerHTML = `<div style="padding:20px; co
 panel.innerHTML = '';
 data.forEach(setting => {
 if (setting.key === 'platform_momo_number') return; // no longer used: drivers pay through Paystack
+if (setting.key === 'sos_alerts_enabled' || setting.key === 'signup_otp_required') return; // switches shown here later, when they are ready to be turned on
 const row = document.createElement('div');
 row.className = 'settings-field';
 
@@ -1134,7 +1135,8 @@ row.innerHTML = `
 <div><label>Platform MoMo number</label><div class="settings-desc">Where drivers send their daily fee</div></div>
 <input type="text" data-key="platform_momo_number" data-field="number" value="${setting.value.number}" style="text-align:left;" />`;
 } else {
-row.innerHTML = `<div><label>${setting.key}</label></div><input type="text" data-key="${setting.key}" value="${JSON.stringify(setting.value)}" />`;
+const shown = JSON.stringify(setting.value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+row.innerHTML = `<div><label>${String(setting.key).replace(/</g, '&lt;')}</label><div class="settings-desc">Read only</div></div><input type="text" disabled value="${shown}" />`;
 }
 panel.appendChild(row);
 });
