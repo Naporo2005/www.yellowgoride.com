@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>YellowGo Ride — Change phone number</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="icon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{ --charcoal:#161512; --white:#FFFCF5; --yellow:#FFC93C; --green:#0B6E4F; --rust:#C4432B; --line:#E8E1CF; --muted:#8a8577; --text:#161512; }
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter',sans-serif;background:var(--charcoal);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+.card{background:var(--white);border-radius:20px;width:100%;max-width:400px;padding:32px 28px;}
+h1{font-family:'Sora',sans-serif;font-size:22px;font-weight:700;margin-bottom:6px;}
+p.sub{font-size:13.5px;color:var(--muted);margin-bottom:24px;line-height:1.5;}
+.current{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:14px;}
+.current span{color:var(--muted);font-size:12px;display:block;margin-bottom:2px;}
+.field{margin-bottom:16px;}
+.field label{display:block;font-size:12.5px;font-weight:600;margin-bottom:6px;}
+.field input{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;font-size:14px;}
+.field input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(11,110,79,0.12);}
+#code-input{font-size:24px;letter-spacing:8px;text-align:center;font-family:'Sora',sans-serif;}
+.btn-primary{width:100%;padding:13px 0;background:var(--yellow);color:var(--charcoal);border:none;border-radius:10px;font-family:'Sora',sans-serif;font-weight:700;font-size:15px;cursor:pointer;}
+.btn-primary:disabled{opacity:.55;cursor:not-allowed;}
+.btn-link{display:block;width:100%;margin-top:12px;padding:10px 0;background:none;border:none;color:var(--green);font-weight:600;font-size:13.5px;cursor:pointer;}
+.btn-link:disabled{color:var(--muted);cursor:not-allowed;}
+.status-msg{margin-top:14px;margin-bottom:4px;padding:10px 14px;border-radius:8px;font-size:13px;display:none;text-align:center;}
+.status-msg.error{display:block;background:rgba(196,67,43,0.08);color:var(--rust);}
+.status-msg.success{display:block;background:rgba(11,110,79,0.08);color:var(--green);}
+.back-link{display:block;text-align:center;margin-top:16px;font-size:13px;color:var(--muted);text-decoration:none;}
+.hidden{display:none;}
+.done{text-align:center;}
+.done .tick{width:64px;height:64px;border-radius:50%;background:rgba(11,110,79,0.1);color:var(--green);font-size:34px;line-height:64px;margin:0 auto 14px;}
+a.btn-primary{display:block;text-align:center;text-decoration:none;line-height:1.2;padding:14px 0;}
+</style>
+</head>
+<body>
+<div class="card">
+
+<div id="step-phone" class="hidden">
+<h1>Change your phone number</h1>
+<p class="sub">Lost or changed your number? Enter the new one. We send a 6-digit code by SMS to the new number to confirm that it is yours.</p>
+<div class="current"><span>Your current number</span><b id="current-phone">…</b></div>
+<div class="field">
+<label for="new-phone">New phone number</label>
+<input type="tel" id="new-phone" placeholder="e.g. 0244000000" autocomplete="tel" />
+</div>
+<div class="status-msg" id="status1"></div>
+<button class="btn-primary" id="send-btn">Send code to new number</button>
+<a href="javascript:history.back()" class="back-link">← Back</a>
+</div>
+
+<div id="step-code" class="hidden">
+<h1>Enter the code</h1>
+<p class="sub" id="code-sub">We sent a 6-digit code to your new number.</p>
+<div class="field">
+<label for="code-input">6-digit code</label>
+<input type="text" id="code-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••" />
+</div>
+<div class="status-msg" id="status2"></div>
+<button class="btn-primary" id="confirm-btn">Confirm new number</button>
+<button class="btn-link" id="resend-btn">Send a new code</button>
+<a href="#" class="back-link" id="use-other">← Use a different number</a>
+</div>
+
+<div id="step-done" class="done hidden">
+<div class="tick">✓</div>
+<h1>Number changed</h1>
+<p class="sub" id="done-sub">Your number is updated. Please log in again with your new number.</p>
+<a href="login.html" class="btn-primary">Log in</a>
+</div>
+
+</div>
+
+<script>
+// change-phone.html — change the phone number, confirmed by an SMS code sent to the NEW number.
+// This page is not linked yet. Later: add a "Change phone number" link in the profile/menu.
+// Passengers log in with phone + password, so after the change everyone is signed out and logs in again.
+const SUPABASE_URL = "https://ygdydzwhtcfuoedyxvjb.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_1OJYpFSbWz_YsfM1GkWo7Q_-48YPiHS";
+const PHONE_CODE_URL = SUPABASE_URL + "/functions/v1/phone-code";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const $ = (id) => document.getElementById(id);
+function show(id, msg, kind){ const el = $(id); el.className = 'status-msg ' + kind; el.textContent = msg; }
+function clearMsg(id){ const el = $(id); el.className = 'status-msg'; el.textContent = ''; }
+function normalizePhone(p){
+  const d = String(p || '').replace(/\D/g, '');
+  if (/^233\d{9}$/.test(d)) return '0' + d.slice(3);
+  if (/^0\d{9}$/.test(d)) return d;
+  if (/^\d{9}$/.test(d)) return '0' + d;
+  return d;
+}
+function showStep(name){
+  ['step-phone','step-code','step-done'].forEach(s => $(s).classList.toggle('hidden', s !== name));
+}
+
+let session = null;
+let newPhone = '';
+let timer = null;
+
+async function callFn(body){
+  const res = await fetch(PHONE_CODE_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + session.access_token },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+
+function startCountdown(seconds){
+  const btn = $('resend-btn');
+  let left = seconds;
+  btn.disabled = true;
+  clearInterval(timer);
+  btn.textContent = 'Send a new code in ' + left + 's';
+  timer = setInterval(() => {
+    left -= 1;
+    if (left <= 0){ clearInterval(timer); btn.disabled = false; btn.textContent = 'Send a new code'; }
+    else { btn.textContent = 'Send a new code in ' + left + 's'; }
+  }, 1000);
+}
+
+async function sendCode(fromStep){
+  const statusId = fromStep === 'phone' ? 'status1' : 'status2';
+  newPhone = normalizePhone($('new-phone').value);
+  if (!/^0\d{9}$/.test(newPhone)){ show('status1', 'Enter a valid phone number.', 'error'); return; }
+  clearMsg(statusId);
+  const btn = $('send-btn'); btn.disabled = true;
+  try {
+    const { status, data } = await callFn({ mode: 'send_change', new_phone: newPhone });
+    btn.disabled = false;
+    if (status === 401){ location.href = 'login.html'; return; }
+    if (status === 429){ show(statusId, data.error || 'Please wait a moment.', 'error'); if (fromStep === 'code') startCountdown(60); return; }
+    if (data.success !== true){ show(statusId, data.error || 'Could not send the code. Try again.', 'error'); return; }
+    $('code-sub').textContent = 'We sent a 6-digit code to ' + newPhone + '.';
+    showStep('step-code');
+    startCountdown(60);
+    $('code-input').focus();
+  } catch (e) {
+    btn.disabled = false;
+    show(statusId, 'No internet. Please try again.', 'error');
+  }
+}
+
+async function confirmChange(){
+  const code = $('code-input').value.trim();
+  if (!/^\d{6}$/.test(code)){ show('status2', 'Enter the 6-digit code.', 'error'); return; }
+  clearMsg('status2');
+  const btn = $('confirm-btn'); btn.disabled = true; btn.textContent = 'Checking…';
+  try {
+    const { status, data } = await callFn({ mode: 'confirm_change', code });
+    btn.disabled = false; btn.textContent = 'Confirm new number';
+    if (status === 401){ location.href = 'login.html'; return; }
+    if (data.success !== true){ show('status2', data.error || 'Something went wrong. Try again.', 'error'); return; }
+    await sb.auth.signOut();
+    $('done-sub').textContent = 'Your number is now ' + newPhone + '. Please log in again.';
+    showStep('step-done');
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Confirm new number';
+    show('status2', 'No internet. Please try again.', 'error');
+  }
+}
+
+(async function init(){
+  const { data } = await sb.auth.getSession();
+  session = data.session;
+  if (!session){ location.href = 'login.html'; return; }
+  const { data: profile } = await sb.from('profiles').select('phone_number').eq('id', session.user.id).single();
+  $('current-phone').textContent = profile?.phone_number || '—';
+  showStep('step-phone');
+})();
+
+$('send-btn').addEventListener('click', () => sendCode('phone'));
+$('resend-btn').addEventListener('click', () => sendCode('code'));
+$('confirm-btn').addEventListener('click', confirmChange);
+$('code-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmChange(); });
+$('use-other').addEventListener('click', (e) => { e.preventDefault(); clearInterval(timer); showStep('step-phone'); });
+</script>
+</body>
+</html>
