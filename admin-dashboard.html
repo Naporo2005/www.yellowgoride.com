@@ -488,6 +488,9 @@ padding: 22px 18px;
 </style>
 </head>
 <body>
+<!-- SOS emergency alert banner (shows only when there is an open or answered emergency) -->
+<div id="sos-admin-banner" style="display:none; position:fixed; top:0; left:0; right:0; z-index:99998; background:#B71C1C; color:#fff; padding:10px 14px; box-shadow:0 4px 14px rgba(0,0,0,.35); max-height:60vh; overflow:auto; font-family:inherit; font-size:14px; line-height:1.45;"></div>
+
 
 <div class="shell">
 <div class="sidebar">
@@ -1159,6 +1162,74 @@ statusEl.style.color = 'var(--green)';
 statusEl.textContent = 'Settings saved.';
 });
 }
+</script>
+
+<script>
+// Emergency alerts: red banner with Acknowledge / Close. Reads the table "emergencies" (admins only, enforced by the database).
+(function(){
+  let db = null, items = [], beepTimer = null;
+  const esc = (s) => { const d = document.createElement('div'); d.textContent = (s == null ? '' : String(s)); return d.innerHTML; };
+  const telHref = (p) => 'tel:' + String(p || '').replace(/[^0-9+]/g, '');
+  function ago(iso){
+    const sec = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+    if (sec < 90) return sec + ' s ago';
+    if (sec < 5400) return Math.round(sec / 60) + ' min ago';
+    return Math.round(sec / 3600) + ' h ago';
+  }
+  function beep(){
+    try {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      const ctx = new C(); const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(ctx.destination);
+      o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 350);
+    } catch (e) {}
+  }
+  function render(){
+    const el = document.getElementById('sos-admin-banner');
+    if (!items.length){ el.style.display = 'none'; el.innerHTML = ''; stopBeep(); return; }
+    const open = items.filter(x => x.status === 'open').length;
+    el.style.display = 'block';
+    el.innerHTML = '<div style="font-weight:800; font-size:16px; margin-bottom:6px;">🚨 EMERGENCY ALERT' + (items.length > 1 ? 'S (' + items.length + ')' : '') + (open ? ' — ' + open + ' not answered yet' : '') + '</div>' +
+      items.map((e) => {
+        const d = e.details || {};
+        const map = (e.lat != null && e.lng != null) ? 'https://www.google.com/maps?q=' + encodeURIComponent(e.lat + ',' + e.lng) : null;
+        return '<div style="background:rgba(0,0,0,.22); border-radius:10px; padding:10px 12px; margin-bottom:8px;">' +
+          '<div><b>' + esc(e.triggered_role === 'driver' ? 'Driver' : 'Passenger') + ': ' + esc(d.name || '—') + '</b> · <a style="color:#fff; font-weight:700;" href="' + esc(telHref(d.phone)) + '">' + esc(d.phone || '') + '</a> · ' + esc(ago(e.created_at)) + '</div>' +
+          '<div>Other person: ' + esc(d.other_name || '—') + (d.other_phone ? ' · <a style="color:#fff;" href="' + esc(telHref(d.other_phone)) + '">' + esc(d.other_phone) + '</a>' : '') + '</div>' +
+          '<div>Plate: ' + esc(d.plate || '—') + ' · Driver code: ' + esc(d.driver_code || '—') + ' · Pickup: ' + esc(d.pickup_address || '—') + '</div>' +
+          '<div>' + (map ? '<a style="color:#fff; font-weight:700;" target="_blank" rel="noopener" href="' + esc(map) + '">Open location on map</a>' : 'Location not available') + ' · Status: <b>' + (e.status === 'open' ? 'NOT ANSWERED' : 'answered') + '</b></div>' +
+          '<div style="margin-top:6px;">' +
+          (e.status === 'open' ? '<button data-sos-ack="' + esc(e.id) + '" style="padding:7px 12px; border:none; border-radius:8px; background:#fff; color:#B71C1C; font-weight:700; cursor:pointer; margin-right:8px;">I am responding</button>' : '') +
+          '<button data-sos-close="' + esc(e.id) + '" style="padding:7px 12px; border:1px solid #fff; border-radius:8px; background:transparent; color:#fff; font-weight:700; cursor:pointer;">Close (resolved)</button></div></div>';
+      }).join('');
+    el.querySelectorAll('[data-sos-ack]').forEach(b => b.onclick = async () => { b.disabled = true; await db.rpc('acknowledge_emergency', { p_id: b.getAttribute('data-sos-ack'), p_note: null }); load(); });
+    el.querySelectorAll('[data-sos-close]').forEach(b => b.onclick = async () => {
+      const note = window.prompt('Write what happened (short):'); if (note === null) return;
+      b.disabled = true; await db.rpc('close_emergency', { p_id: b.getAttribute('data-sos-close'), p_note: note }); load();
+    });
+    if (open && !beepTimer){ beep(); beepTimer = setInterval(beep, 3000); }
+    if (!open) stopBeep();
+  }
+  function stopBeep(){ if (beepTimer){ clearInterval(beepTimer); beepTimer = null; } }
+  async function load(){
+    const { data, error } = await db.from('emergencies').select('*').in('status', ['open', 'acknowledged']).order('created_at', { ascending: false }).limit(20);
+    if (error) return;
+    items = data || []; render();
+  }
+  (async function start(){
+    for (let i = 0; i < 40; i++){
+      if (window.YellowRide && window.YellowRide.supabaseClient){
+        const { data } = await window.YellowRide.supabaseClient.auth.getSession();
+        if (data && data.session){ db = window.YellowRide.supabaseClient; break; }
+      }
+      await new Promise(r => setTimeout(r, 500));
+    }
+    if (!db) return;
+    load();
+    try { db.channel('sos-admin').on('postgres_changes', { event: '*', schema: 'public', table: 'emergencies' }, load).subscribe(); } catch (e) {}
+    setInterval(load, 15000);
+  })();
+})();
 </script>
 </body>
   </html>
