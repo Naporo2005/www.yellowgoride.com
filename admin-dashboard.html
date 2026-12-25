@@ -496,6 +496,7 @@ padding: 22px 18px;
 <div class="sidebar">
 <div class="brand">
 <span class="dot"></span>YellowGo Ride
+  Admin
 </div>
 <button class="menu-toggle" id="menu-toggle" aria-label="Toggle menu"><i class="fa-solid fa-bars"></i></button>
 
@@ -513,7 +514,7 @@ padding: 22px 18px;
 <i class="fa-solid fa-motorcycle"></i> Servers
 </div>
 <div class="nav-item" data-view="passengers">
-<i class="fa-solid fa-users"></i> Clients
+<i class="fa-solid fa-users"></i>Passengers
 </div>
 <div class="nav-item" data-view="rides">
 <i class="fa-solid fa-route"></i> Rides
@@ -548,7 +549,7 @@ Live snapshot of YellowGo Ride activity.
 <div class="stats-grid">
 <div class="stat-card">
 <div class="stat-label">
-Total Clients
+Total Passengers
 </div>
 <div class="stat-value" id="stat-passengers">
 —
@@ -556,7 +557,7 @@ Total Clients
 </div>
 <div class="stat-card">
 <div class="stat-label">
-Total Servers
+Total Drivers
 </div>
 <div class="stat-value" id="stat-drivers">
 —
@@ -645,9 +646,9 @@ Recent Payments
 
 <!-- DRIVERS -->
 <div class="view" id="view-drivers">
-<h1 class="view-title">Servers</h1>
+<h1 class="view-title">Drivers</h1>
 <p class="view-sub">
-Manage server accounts.
+Manage Driver accounts.
 </p>
 <div class="search-bar">
 <input type="text" id="driver-search" placeholder="Search by name, code, or ID number…" />
@@ -656,7 +657,7 @@ Manage server accounts.
 <div class="table-scroll">
 <table>
 <thead>
-<tr><th>Server</th><th>Code</th><th>ID Number</th><th>Verification</th><th>Status</th><th>Rating</th><th>Trips</th><th></th></tr>
+<tr><th>Driver</th><th>Code</th><th>ID Number</th><th>Verification</th><th>Status</th><th>Rating</th><th>Trips</th><th></th></tr>
 </thead>
 <tbody id="drivers-body">
 <tr class="empty-row"><td colspan="8">Loading…</td></tr>
@@ -668,9 +669,9 @@ Manage server accounts.
 
 <!-- PASSENGERS -->
 <div class="view" id="view-passengers">
-<h1 class="view-title">Clients</h1>
+<h1 class="view-title">Passengers</h1>
 <p class="view-sub">
-Manage client accounts.
+Manage Passenger accounts.
 </p>
 <div class="search-bar">
 <input type="text" id="passenger-search" placeholder="Search by name or phone…" />
@@ -679,7 +680,7 @@ Manage client accounts.
 <div class="table-scroll">
 <table>
 <thead>
-<tr><th>Client</th><th>Phone</th><th>Status</th><th>Joined</th><th></th></tr>
+<tr><th>Passenger</th><th>Phone</th><th>Status</th><th>Joined</th><th></th></tr>
 </thead>
 <tbody id="passengers-body">
 <tr class="empty-row"><td colspan="5">Loading…</td></tr>
@@ -713,7 +714,7 @@ All ride activity across the platform.
 <div class="view" id="view-reports">
 <h1 class="view-title">Reports</h1>
 <p class="view-sub">
-Client and server reports requiring review.
+Passenger and Driver reports requiring review.
 </p>
 <div class="panel">
 <div class="table-scroll">
@@ -741,7 +742,7 @@ Send manual SMS alerts directly to clients or servers.
 </div>
 <h3>Send a message</h3>
 <p>
-Reach all clients, all servers, or a specific phone number with a one-off SMS — useful for announcements, service alerts, or following up on an individual account.
+Reach all Passengers, Drivers, or a specific phone number with a one-off SMS — useful for announcements, service alerts, or following up on an individual account.
 </p>
 <a href="user-messaging.html" class="messaging-cta"><i class="fa-solid fa-paper-plane"></i> Open Messaging</a>
 </div>
